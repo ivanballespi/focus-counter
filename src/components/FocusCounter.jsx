@@ -9,10 +9,13 @@ const [isRunning, setIsRunning] = useState(false);
 useEffect(()=>{
     let timer = 0;
     if (isRunning && timeLeft > 0){
+        timer = setInterval(()=>{
+
+        },1000);
 
     }
-})
-
 }
+
+)}
 
 
