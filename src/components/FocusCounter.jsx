@@ -20,7 +20,15 @@ useEffect(()=>{
     }
 
     return () => clearInterval(timer)
-},[isRunning,timeLeft,duration])
+},[isRunning,timeLeft,duration]); //nomes que una d'aquestes coses canvii s'executa el useEffect, creant un interval i netejant-lo després
+
+const startSession = () => {
+    if(duration < max){
+        setIsRunning(true);
+    }
+    
+}
+
 
 }
 
