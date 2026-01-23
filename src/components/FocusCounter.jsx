@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import "FocusCounter.css";
 function FocusCounter() {
 const [sessions, setSessions] = useState(0);
 const [max, setMax] = useState(4);
