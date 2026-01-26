@@ -1,14 +1,14 @@
 import { useState, useEffect } from "react";
-import "FocusCounter.css";
+import "./FocusCounter.css";
 function FocusCounter() {
 const [sessions, setSessions] = useState(0);
 const [max, setMax] = useState(4);
-const [duration, setDuration] = useState(10);
+const [duration, setDuration] = useState(60);
 const [timeLeft, setTimeLeft] = useState(duration);
 const [isRunning, setIsRunning] = useState(false);
 
 useEffect(()=>{
-    let timer = 0;
+    let timer;
     if (isRunning && timeLeft > 0){ //nomes es crea l'interval si aixo és aixi
         timer = setInterval(()=>{
             setTimeLeft(decreaseTime); 
@@ -20,7 +20,9 @@ useEffect(()=>{
         setTimeLeft(duration); //reset per al seguent
     }
 
-    return cleanTimer();
+    return () => {
+        clearInterval(timer);
+    };
 },[isRunning,timeLeft,duration]); //nomes que una d'aquestes coses canvii s'executa el useEffect, creant un interval i netejant-lo després
 
 function startSession(){
@@ -50,10 +52,10 @@ function decreaseTime(currentTime){
 function increaseSession(currentSessions){
     return currentSessions + 1;
 }
-
-function cleanTimer(){
-    clearInterval(timer);
+function stopTimer(){
+    setTimeLeft(0);
 }
+
   return (
     <div className="timer-container">
         <h2>Focus Timer</h2>
@@ -70,8 +72,9 @@ function cleanTimer(){
         <p>Sessions {sessions}</p>
         <p className="time-left">Time Left {timeLeft}</p>
 
-        <button onClick={startSession} disable = {isRunning || sessions >= max} className="buttons"> Start focus </button>
+        <button onClick={startSession} disabled = {isRunning || sessions >= max} className="buttons"> Start focus </button>
         <button onClick={reset} className="buttons"> Reset </button>
+        <button onClick={stopTimer} className="buttons-stop">Stop</button>
         {sessions === max && <p className="focus-finished"> Focus finished!</p>}
     </div>
   );  
