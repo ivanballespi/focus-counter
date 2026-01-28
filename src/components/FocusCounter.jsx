@@ -41,9 +41,16 @@ function handleMaxChange(e){
 }
 
 function handleDurationChange(event){
-    const newDuration = Number(event.target.value);
-    setDuration(newDuration);
-    setTimeLeft(newDuration); //li assignem el nou valor de l'usuari al temps restant perque perque el comptador s'inicialitzi amb el temps que l'usuari ha marcat perque la compta endarrere funcioni 
+    const minutes = Number(event.target.value);
+    const seconds = minutes * 60;
+    setDuration(seconds);
+    setTimeLeft(seconds); //li assignem el nou valor de l'usuari al temps restant perque perque el comptador s'inicialitzi amb el temps que l'usuari ha marcat perque la compta endarrere funcioni 
+}
+
+function formatTime(seconds){
+    const mins = Math.floor(seconds/60); //convertim els segons en minuts
+    const secs = seconds%60;
+    return `${mins}:${secs.toString().padStart(2, "0")}` //padStart fa que si hi han 9 segons fiqui 09
 }
 function decreaseTime(currentTime){
     return currentTime-1;
@@ -65,12 +72,12 @@ function stopTimer(){
         <input type="number" value={max} onChange = {handleMaxChange}/>
 
         <label> Duration: </label>
-        <input type="number" value={duration} onChange={handleDurationChange} />
+        <input type="number" min="1" value={duration/60} onChange={handleDurationChange} />
 
 
 
         <p>Sessions {sessions}</p>
-        <p className="time-left">Time Left {timeLeft}</p>
+        <p className="time-left">Time Left {formatTime(timeLeft)}</p>
 
         <button onClick={startSession} disabled = {isRunning || sessions >= max} className="buttons"> Start focus </button>
         <button onClick={reset} className="buttons"> Reset </button>
