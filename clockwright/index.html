@@ -105,6 +105,9 @@ kbd{font:13px Alegreya,serif;opacity:.7;margin-left:6px}
     <p class="n">Talk to someone and you learn where they are at that hour. The journal survives every loop.</p>
     <div id="jRows"></div>
     <div class="ticks"><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+    <h3>Every day in Hollowmere</h3>
+    <p class="n">The loop repeats. Learn its rhythm, and where it can be changed.</p>
+    <div id="jEv"></div>
     <h3>Pockets</h3>
     <p class="n">Objects don't survive midnight. Memories do.</p>
     <div id="jInv"></div>
@@ -363,6 +366,9 @@ const shrubs=[],DOORS=[];
  {id:'wrenhome',x:-31,z:-1,w:6,d:5,h:4.2,wall:'#d4c4a2',roof:'#a8764e',shutterC:'#9a7a2a',label:"Wren's house"},
  {id:'f1',x:31,z:0,w:6,d:6,h:5.6,wall:'#e4cca8',roof:'#8e6c5a',shutterC:'#6a3a3a',label:"Weaver's cottage"},
  {id:'f2',x:13,z:-31,w:6,d:6,h:4.6,wall:'#e8dcc4',roof:'#b46a50',shutterC:'#3a5a3a',label:"Herbalist's cottage"},
+ {id:'forge',x:-34,z:-19,w:7,d:6,h:4.6,wall:'#cfc2ac',roof:'#5a5a60',stone:1,shutterC:'#4a3a2a',sign:'SMITHY',label:'Smithy'},
+ {id:'post',x:29,z:-27,w:6,d:5,h:4.6,wall:'#e8d8c0',roof:'#8a4a3a',shutterC:'#2a4a6a',sign:'POST',label:'Post office'},
+ {id:'farm',x:-26,z:30,w:8,d:6,h:5.6,wall:'#e6d6b8',roof:'#9a6a40',shutterC:'#5a6a3a',label:"Otto's farmhouse"},
  {id:'f3',x:-14,z:-30,w:6,d:5,h:5.6,wall:'#dccab0',roof:'#7a8090',shutterC:'#5a4a7a',label:"Cobbler's cottage"},
 ].forEach(house);
 
@@ -397,7 +403,90 @@ bench(7.4,7.6);spots.bench={x:5.9,z:6.1,label:'Bench by the tower'};
 function barrel(x,z){cyl(.45,.42,1,9,woodM,x,.5,z);cyl(.47,.47,.07,9,frameM,x,.25,z);cyl(.47,.47,.07,9,frameM,x,.75,z);solids.push({c:1,x,z,r:.55});}
 [[-17.5,-15.5],[-17,-16.6],[17.5,17.4],[16.6,18.2],[18.4,18.3]].forEach(p=>barrel(p[0],p[1]));
 const lamps=[];
-[[11,4],[-11,-4],[4,-11],[-2,12]].forEach(([x,z])=>{cyl(.09,.12,3.4,6,frameM,x,1.7,z);box(.42,.52,.42,lanternM,x,3.6,z);const c=new T.Mesh(new T.ConeGeometry(.38,.3,4),frameM);c.rotation.y=Math.PI/4;c.position.set(x,4,z);scene.add(c);const l=new T.PointLight('#ffb866',0,15,1.6);l.position.set(x,3.5,z);scene.add(l);lamps.push(l);solids.push({c:1,x,z,r:.3});});
+[[11,4],[-11,-4],[4,-11],[-2,12]].forEach(([x,z])=>{cyl(.09,.12,3.4,6,frameM,x,1.7,z);const lm=lanternM.clone();box(.42,.52,.42,lm,x,3.6,z).userData.keep=true;const c=new T.Mesh(new T.ConeGeometry(.38,.3,4),frameM);c.rotation.y=Math.PI/4;c.position.set(x,4,z);scene.add(c);const l=new T.PointLight('#ffb866',0,15,1.6);l.position.set(x,3.5,z);scene.add(l);lamps.push({light:l,mat:lm,x,z,on:0,want:0});solids.push({c:1,x,z,r:.3});});
+/* ---------- more of Hollowmere: barn, coop, yard, windmill, market carts, the smithy's lean-to ---------- */
+const ry0=(g,x,z)=>{g.position.set(x,0,z);g.rotation.y=Math.atan2(-x,-z);scene.add(g);return g;};
+function gableRoof(g,w,d,h,th,m,gm){const hd=d/2+.35,H=hd*Math.tan(th),l=hd/Math.cos(th)+.05;
+ for(const s of[-1,1]){const r=box(w+.5,.16,l,m,0,h+H/2+.05,s*hd/2,g);r.rotation.x=s*th;}
+ const sh=new T.Shape([new T.Vector2(-d/2,0),new T.Vector2(d/2,0),new T.Vector2(0,(d/2)*Math.tan(th))]);
+ for(const s of[-1,1]){const p=new T.Mesh(new T.ShapeGeometry(sh),gm);p.position.set(s*w/2,h,0);p.rotation.y=s*Math.PI/2;g.add(p);}}
+const barnWallM=L({map:rep(plankT,4,2),color:'#9a4436'}),barnGableM=L({map:rep(plankT,3,1),color:'#8a3c30',side:T.DoubleSide}),barnRoofM=L({map:rep(roofT,4,3),color:'#6a5a50'}),strawM=L({color:'#d6bc6a'}),strawD=L({color:'#b89a48'});
+function bale(x,y,z,ry,par){const b=box(1.1,.5,.6,strawM,x,y+.25,z,par);b.rotation.y=ry||0;for(const s of[-.3,.3]){const c=box(.02,.52,.62,strawD,x+s*Math.cos(ry||0),y+.25,z-s*Math.sin(ry||0),par);c.rotation.y=ry||0;}return b;}
+// barn
+{const x=-40,z=12,g=ry0(new T.Group(),x,z),w=8,d=6.5,h=4;
+ box(w+.2,.3,d+.2,plinthM,0,.15,0,g);box(w,h,d,barnWallM,0,h/2,0,g);gableRoof(g,w,d,h,.62,barnRoofM,barnGableM);
+ for(const s of[-1,1]){const dr=box(1.5,3,.08,L({map:plankT,color:'#7a3028'}),s*.78,1.55,d/2+.04,g);const b1=box(.1,3.2,.1,beamM,s*.78,1.55,d/2+.1,g);b1.rotation.z=s*.45;box(1.6,.12,.1,beamM,s*.78,.4,d/2+.1,g);box(1.6,.12,.1,beamM,s*.78,2.95,d/2+.1,g);}
+ box(1.2,1,.08,L({color:'#1a1210'}),0,h+.75,d/2+.04,g);
+ for(const s of[-1,1])box(.12,h+.2,.12,darkBeamM,s*(w/2+.02),h/2,d/2+.02,g);
+ bale(-3.2,0,d/2+1.2,.2,g);bale(-3.1,.5,d/2+1.2,.15,g);bale(-2,0,d/2+1.4,-.1,g);bale(3,0,d/2+1,.4,g);
+ bake(g);solids.push({x,z,a:g.rotation.y,hw:w/2+.3,hd:d/2+.3});}
+// the farmyard: fence, coop, trough
+const yard={x:-32.5,z:21.5,r:4.2};
+{const g=new T.Group();scene.add(g);const n=22,pm=L({map:woodT,color:'#a08060'});let prev=null;
+ for(let i=0;i<=n;i++){const a=i/n*6.283;if(a>4.9&&a<5.55){prev=null;continue;}const x=yard.x+Math.cos(a)*(yard.r+.5),z=yard.z+Math.sin(a)*(yard.r+.5);box(.12,1,.12,pm,x,.5,z,g);
+  if(prev){const mx=(x+prev[0])/2,mz=(z+prev[1])/2,l=Math.hypot(x-prev[0],z-prev[1]),r=Math.atan2(x-prev[0],z-prev[1]);for(const y of[.45,.85]){const rl=box(.06,.09,l,pm,mx,y,mz,g);rl.rotation.y=r;}}prev=[x,z];}
+ // coop
+ const c=new T.Group();c.position.set(yard.x-2.4,0,yard.z-2.6);c.rotation.y=.7;g.add(c);box(1.7,1.1,1.3,L({map:plankT,color:'#c8a070'}),0,.85,0,c);for(const s of[-1,1])box(.1,.3,.1,darkBeamM,s*.7,.15,s*.5,c);
+ for(const s of[-1,1]){const r=box(2,.08,.9,barnRoofM,0,1.6,s*.36,c);r.rotation.x=s*.5;}box(.4,.45,.05,L({color:'#120c08'}),0,.75,.66,c);const rp=box(.35,.04,1,plankM,0,.35,1,c);rp.rotation.x=.55;
+ box(1.6,.3,.45,woodM,yard.x+2.2,.15,yard.z+2.5,g).rotation.y=.6;
+ bake(g);}
+const coopP=new T.Vector3(yard.x-2.4+Math.sin(.7)*1.3,0,yard.z-2.6+Math.cos(.7)*1.3);
+spots.yard={x:yard.x+1.5,z:yard.z+3.6,label:'Farmyard'};
+// washing line at the farm
+const laundry=[];
+{const a=new T.Vector3(-21,0,24),b=new T.Vector3(-17,0,27.5);for(const p of[a,b])cyl(.05,.06,2.2,6,woodM,p.x,1.1,p.z);
+ const l=a.distanceTo(b),ang=Math.atan2(b.x-a.x,b.z-a.z);const rope=box(.015,.015,l,ironM,(a.x+b.x)/2,2.1,(a.z+b.z)/2);rope.rotation.y=ang;
+ ['#e8e0d0','#7a9ac0','#c86a5a','#f0ecd8','#9aa86a'].forEach((col,i)=>{const t=(i+.6)/5.6,piv=new T.Group();piv.position.set(a.x+(b.x-a.x)*t,2.08,a.z+(b.z-a.z)*t);piv.rotation.y=ang+Math.PI/2;scene.add(piv);const sz=.5+rnd()*.3;const cl=new T.Mesh(new T.PlaneGeometry(sz,.6+rnd()*.3),L({color:col,side:T.DoubleSide}));cl.position.y=-.35;piv.add(cl);laundry.push(piv);});}
+// windmill on the hill
+const millSails=new T.Group();
+{const x=-50,z=-37,y0=hgt(x,z)-.3,g=new T.Group();g.position.set(x,y0,z);g.rotation.y=Math.atan2(-x,-z);scene.add(g);
+ cyl(1.7,2.6,8,12,L({map:rep(plasterT,3,3),color:'#ece2d0'}),0,4,0,g);cyl(2.75,2.75,.4,12,plinthM,0,.2,0,g);
+ const cap=new T.Mesh(new T.ConeGeometry(2.1,2.2,12),L({map:rep(roofT,3,2),color:'#7a5040'}));cap.position.y=9.1;g.add(cap);
+ box(.8,1.4,.1,plankM,0,.7,2.55,g);for(const y of[3.5,6])box(.5,.6,.1,L({color:'#1a1410'}),0,y,2.2-(y-3.5)*.13,g);
+ millSails.position.set(0,8.2,2.1);g.add(millSails);cyl(.25,.25,.7,8,darkBeamM,0,0,0,millSails).rotation.x=Math.PI/2;
+ const sm=L({color:'#e8e0d0',side:T.DoubleSide});
+ for(let i=0;i<4;i++){const arm=new T.Group();arm.rotation.z=i*Math.PI/2;millSails.add(arm);box(.16,5.4,.12,beamM,0,2.8,.3,arm);const s=new T.Mesh(new T.PlaneGeometry(1.1,4.2),sm);s.position.set(.62,3.1,.32);arm.add(s);for(let k=0;k<6;k++)box(1.2,.05,.05,beamM,.62,1.2+k*.75,.34,arm);}
+ bake(g);}
+// market carts that come and go with their owners
+function cartAt(x,z,ry,fill){const g=new T.Group();g.position.set(x,0,z);g.rotation.y=ry;scene.add(g);g.userData.keep=true;
+ box(1.9,.12,1.1,woodM,0,.75,0,g);for(const s of[-1,1]){box(1.9,.35,.06,woodM,0,.95,s*.53,g);const wl=cyl(.42,.42,.08,12,darkBeamM,-.1,.42,s*.62,g);wl.rotation.x=Math.PI/2;cyl(.08,.08,.12,6,ironM,-.1,.42,s*.66,g).rotation.x=Math.PI/2;box(1.1,.06,.06,woodM,1.4,.82,s*.45,g);}
+ box(.08,.75,.08,woodM,-.85,.38,0,g);fill(g);solids.push({c:1,x,z,r:1.15});return g;}
+const veg=[L({color:'#ece6e0'}),L({color:'#8a3a6a'}),L({color:'#d89a40'}),L({color:'#6a8a3a'})];
+const produceCart=cartAt(-4.6,-13.2,.3,g=>{for(let i=0;i<26;i++){const m=new T.Mesh(new T.SphereGeometry(.11+rnd()*.04,7,5),veg[i%4]);m.position.set(-.75+rnd()*1.5,.95+rnd()*.12,-.4+rnd()*.8);g.add(m);}for(let i=0;i<3;i++)box(.45,.3,.35,L({map:woodT,color:'#b8946c'}),-.5+i*.5,.97,0,g).position.y=1.2;});
+const flowerCols=['#e05a6a','#f0d060','#8a6ae0','#f4f0ea','#ff9a50','#6aa0e8'].map(c=>L({color:c}));
+const flowerCart=cartAt(12.8,-3.2,-1.6,g=>{for(let i=0;i<4;i++){const b=cyl(.2,.16,.3,8,potM,-.6+i*.4,1.0,0,g);for(let k=0;k<7;k++){const f=new T.Mesh(new T.IcosahedronGeometry(.06,0),flowerCols[(i*2+k)%6]);f.position.set(-.6+i*.4+(rnd()-.5)*.25,1.22+rnd()*.15,(rnd()-.5)*.25);g.add(f);}}const sg=box(.9,.35,.04,L({map:signT('FLOWERS')}),0,1.55,-.5,g);});
+spots.produce={x:-3.2,z:-11.6,label:"Otto's cart"};spots.flowers={x:11.4,z:-2.2,label:'Flower cart'};
+// the smithy's lean-to and anvil
+const forgeFX={};
+{const f=spots.forge,hx=-34,hz=-19,a=Math.atan2(-hx,-hz),fx=Math.sin(a),fz=Math.cos(a),rx=Math.cos(a),rz=-Math.sin(a);
+ const cx=hx+rx*5.6+fx*.8,cz=hz+rz*5.6+fz*.8,g=new T.Group();g.position.set(cx,0,cz);g.rotation.y=a;scene.add(g);
+ for(const sx of[-1.6,1.6])for(const sz of[-1.3,1.3])box(.18,sz<0?3.2:2.6,.18,beamM,sx,sz<0?1.6:1.3,sz,g);
+ const rf=box(3.8,.14,3.2,barnRoofM,0,2.95,0,g);rf.rotation.x=.2;
+ const brick=L({map:rep(ashlarT,2,1),color:'#a8684e'});box(1.3,.9,1,brick,-.9,.45,-.9,g);box(.7,2.6,.6,brick,-.9,2.2,-1.1,g);
+ const coal=new T.Mesh(new T.PlaneGeometry(.9,.6),new T.MeshBasicMaterial({color:'#ff6a20'}));coal.rotation.x=-Math.PI/2;coal.position.set(-.9,.91,-.85);g.add(coal);
+ // anvil
+ box(.35,.5,.35,darkBeamM,.5,.25,.1,g);box(.5,.12,.25,ironM,.5,.56,.1,g);const hn=new T.Mesh(new T.ConeGeometry(.1,.28,6),ironM);hn.rotation.z=Math.PI/2;hn.position.set(.88,.58,.1,g);g.add(hn);box(.3,.16,.2,ironM,.45,.68,.1,g);
+ box(1.1,.5,.5,woodM,1.1,.25,-1.1,g);const wt=new T.Mesh(new T.PlaneGeometry(1,.4),L({color:'#2a3a48',emissive:'#0a1018'}));wt.rotation.x=-Math.PI/2;wt.position.set(1.1,.51,-1.1);g.add(wt);
+ box(1.6,.08,.08,ironM,0,2.2,-1.25,g);for(let i=0;i<5;i++){const t=box(.04,.4,.04,ironM,-.6+i*.3,1.95,-1.22,g);}
+ for(let i=0;i<3;i++){const hs=new T.Mesh(new T.TorusGeometry(.08,.018,5,10,Math.PI*1.4),ironM);hs.position.set(1.2+i*.2,1.5,-1.25);g.add(hs);}
+ bake(g);g.updateMatrixWorld(true);
+ const W=(x,y,z)=>new T.Vector3(x,y,z).applyMatrix4(g.matrixWorld);
+ forgeFX.anvil=W(.5,.75,.1);forgeFX.coal=W(-.9,1.1,-.85);
+ const ap=W(.5,0,.85);spots.anvil={x:ap.x,z:ap.z,label:"Bram's anvil",face:a+Math.PI};
+ forgeFX.light=new T.PointLight('#ff7a30',.9,7,1.8);forgeFX.light.position.copy(forgeFX.coal);scene.add(forgeFX.light);
+ solids.push({x:cx-rx*.9-fx*.9,z:cz-rz*.9-fz*.9,a,hw:.7,hd:.6});solids.push({c:1,x:W(.5,0,.1).x,z:W(.5,0,.1).z,r:.35});solids.push({c:1,x:W(1.1,0,-1.1).x,z:W(1.1,0,-1.1).z,r:.5});}
+// Elsie's flowerpot, on a shelf by her door
+const potFX={};
+{const hx=13,hz=-31,a=Math.atan2(-hx,-hz),fx=Math.sin(a),fz=Math.cos(a),rx=Math.cos(a),rz=-Math.sin(a),d=6;
+ const px=hx+fx*(d/2+.2)+rx*1.9,pz=hz+fz*(d/2+.2)+rz*1.9;
+ const sh=box(.6,.06,.3,woodM,px,2.25,pz);sh.rotation.y=a;
+ const g=new T.Group();g.position.set(px,2.28,pz);g.rotation.y=a;scene.add(g);cyl(.13,.1,.22,9,potM,0,.11,0,g);for(let k=0;k<9;k++){const f=new T.Mesh(new T.IcosahedronGeometry(.05,0),flowerCols[5]);f.position.set((rnd()-.5)*.2,.27+rnd()*.12,(rnd()-.5)*.2);g.add(f);}
+ potFX.g=g;potFX.p0=g.position.clone();potFX.ground={x:hx+fx*(d/2+.9)+rx*1.9,z:hz+fz*(d/2+.9)+rz*1.9};
+ potFX.shards=[];for(let i=0;i<6;i++){const s=box(.08+rnd()*.06,.03,.06+rnd()*.05,potM,potFX.ground.x-fx*.3+(rnd()-.5)*.6,.02,potFX.ground.z-fz*.3+(rnd()-.5)*.6);s.rotation.y=rnd()*3;s.visible=false;potFX.shards.push(s);}
+ const dirt=new T.Mesh(new T.CircleGeometry(.3,8),L({color:'#4a3424'}));dirt.rotation.x=-Math.PI/2;dirt.position.set(potFX.ground.x-fx*.3,.015,potFX.ground.z-fz*.3);dirt.visible=false;scene.add(dirt);potFX.shards.push(dirt);}
+// more lamp posts at the edges of the village (lit by Silas, like the others)
+[[-24,-22],[20,-22],[-16,24],[8,22]].forEach(([x,z])=>{cyl(.09,.12,3.4,6,frameM,x,1.7,z);const m=lanternM.clone();box(.42,.52,.42,m,x,3.6,z).userData.keep=true;const c=new T.Mesh(new T.ConeGeometry(.38,.3,4),frameM);c.rotation.y=Math.PI/4;c.position.set(x,4,z);scene.add(c);lamps.push({light:null,mat:m,x,z,on:0,want:0});solids.push({c:1,x,z,r:.3});});
+
 
 /* ---------- vegetation: textures, wind shader ---------- */
 function windy(m,amp,flutter,useLocalY){m.onBeforeCompile=sh=>{sh.uniforms.uT=windU;sh.vertexShader='uniform float uT;\n'+sh.vertexShader.replace('#include <project_vertex>',`
@@ -619,6 +708,11 @@ function person(look){
  if(look.coat){const [r0,zc]=radAt(waistY),pts=[[r0+.012,0],[r0+.03,-.2],[r0+.05,-(waistY-kneeY)-.05]];const m=new T.Mesh(new T.LatheGeometry(V2(pts),20,.7,Math.PI*2-1.4),cloth(look.shirt,{skinning:false}));m.position.set(-hipW.x,waistY-hipW.y,zc-hipW.z);m.scale.z=.85;B.root.add(m);}
  const hx=W(BI('head'));
  if(look.hat==='top'){const k=P('#16161a');const y=headTop-.035;at('head',new T.Mesh(new T.CylinderGeometry(.155,.155,.012,22),k),0,y,hx.z+.01);at('head',new T.Mesh(new T.CylinderGeometry(.092,.098,.17,20),k),0,y+.09,hx.z+.01);at('head',new T.Mesh(new T.CylinderGeometry(.1,.1,.028,20),P('#6e2a36')),0,y+.022,hx.z+.01);}
+ if(look.hat==='cap'){const k=P(look.capC||'#4a4636');const y=headTop-.06;const c=at('head',new T.Mesh(new T.SphereGeometry(.104,14,8,0,6.283,0,Math.PI/2),k),0,y,hx.z);c.scale.set(1,.62,1.06);at('head',new T.Mesh(new T.CylinderGeometry(.13,.13,.01,16,1,false,-1.1,2.2),k),0,y+.005,hx.z+.02);}
+ if(look.hat==='straw'){const k=P('#d8c070');const y=headTop-.04;at('head',new T.Mesh(new T.CylinderGeometry(.24,.24,.012,22),k),0,y,hx.z);at('head',new T.Mesh(new T.CylinderGeometry(.1,.11,.11,16),k),0,y+.055,hx.z);at('head',new T.Mesh(new T.CylinderGeometry(.112,.112,.025,16),P('#8a3a2a')),0,y+.02,hx.z);}
+ if(look.hammer){const wr=W(BI('wrist.R'));at('wrist.R',new T.Mesh(new T.CylinderGeometry(.012,.014,.34,6),P('#6a4a2a')),wr.x-.01,wr.y-.17,wr.z+.02);at('wrist.R',new T.Mesh(new T.BoxGeometry(.05,.05,.14),P('#3a3a40',{shininess:40})),wr.x-.01,wr.y-.33,wr.z+.02);}
+ if(look.pole){const wr=W(BI('wrist.R'));const L0=wr.y+1.1;at('wrist.R',new T.Mesh(new T.CylinderGeometry(.012,.014,L0,6),P('#5a4028')),wr.x-.02,L0/2-.08,wr.z+.03);const hk=at('wrist.R',new T.Mesh(new T.TorusGeometry(.05,.008,5,10,Math.PI*1.5),P('#2a2a2a')),wr.x-.02,L0-.03,wr.z+.03);}
+ if(look.satchel){const [r0]=radAt(waistY-.03);at('root',new T.Mesh(new T.BoxGeometry(.06,.2,.24),P('#7a5030')),r0+.04,waistY-.06,hipW.z);const st=at('spine03',new T.Mesh(new T.TorusGeometry(.2,.008,4,18),P('#5a3a20')),0,W(BI('spine03')).y,W(BI('spine03')).z);st.rotation.set(0,Math.PI/2,.6);}
  if(look.goggles){const y=eyeY+.065,z=C.eyeL[2]*S+.012,br=P('#c9a45c',{shininess:60,specular:'#886a30'}),gl=new T.MeshPhongMaterial({color:'#8adcea',shininess:90,specular:'#fff',emissive:'#103038'});
   const st=at('head',new T.Mesh(new T.TorusGeometry(.098,.007,5,28),P('#4a3020')),0,y-.005,hx.z+.005);st.rotation.x=Math.PI/2-.32;st.scale.set(1,1.12,1);
   for(const s of[-1,1]){const r=at('head',new T.Mesh(new T.CylinderGeometry(.024,.024,.024,14),br),s*.034,y,z);r.rotation.x=Math.PI/2-.6;const l=at('head',new T.Mesh(new T.CircleGeometry(.019,14),gl),s*.034,y+.007,z+.011);l.rotation.x=-.6;}}
@@ -644,6 +738,12 @@ const STY={
  mira:{idle:{down:.9,back:.35,twist:1.15,elbow:1.75,lean:-.04,head:-.03},walk:{down:1.35,back:0,twist:0,elbow:.35,lean:.04,head:0},stride:.5,cad:7.6,swing:.55,bounce:.02},
  tobias:{idle:{down:1.42,back:-.1,twist:0,elbow:.35,lean:.42,head:-.35},stride:.26,cad:4.6,swing:.12,bounce:.008,cane:1},
  hensley:{idle:{down:1.42,back:.45,twist:1.35,elbow:1.6,lean:-.12,head:-.08},stride:.4,cad:5.4,swing:0,bounce:.012},
+ bram:{idle:{down:1.22,back:.05,twist:.3,elbow:.3,lean:-.02,head:0},stride:.5,cad:6,swing:.4,bounce:.02},
+ elsie:{idle:{down:1.15,back:.4,twist:1.1,elbow:1.5,lean:.22,head:-.2},walk:{down:1.35,back:.1,twist:.3,elbow:.5,lean:.22,head:-.15},stride:.28,cad:5,swing:.15,bounce:.008},
+ pip:{idle:{down:1.32,back:-.05,twist:0,elbow:.2,lean:0,head:.05},stride:.56,cad:9.8,swing:.8,bounce:.04,fidget:1},
+ silas:{idle:{down:1.4,back:0,twist:0,elbow:.25,lean:.06,head:-.05},stride:.44,cad:5.6,swing:.2,bounce:.012,pole:1},
+ rosa:{idle:{down:1.2,back:.3,twist:1.2,elbow:1.6,lean:-.02,head:.02},walk:{down:1.35,back:0,twist:0,elbow:.3,lean:.03,head:0},stride:.46,cad:7.2,swing:.45,bounce:.02},
+ otto:{idle:{down:1.3,back:-.15,twist:.1,elbow:.4,lean:-.06,head:0},stride:.44,cad:5.8,swing:.5,bounce:.02},
  wren:{idle:{down:1.3,back:0,twist:0,elbow:.15,lean:.0,head:.05},stride:.58,cad:9.5,swing:.75,bounce:.04,fidget:1},
 };
 const qa=new T.Quaternion(),qb=new T.Quaternion(),qc=new T.Quaternion(),ax=new T.Vector3(),X1=new T.Vector3(1,0,0),Y1=new T.Vector3(0,1,0),Z1=new T.Vector3(0,0,1);
@@ -666,7 +766,7 @@ function animate(g,moving,dt,spd){
  const Pp=lerpP(st.idle,keepHands?st.idle:walkP,w);
  const sw=st.swing*Math.min(1.3,sp)*w;
  setArm(u,'L',Pp,s*sw);
- if(st.cane){setArm(u,'R',{down:1.2,back:-.35-Math.max(0,c)*.15*w,twist:0,elbow:.55},0);}else setArm(u,'R',Pp,-s*sw);
+ if(st.cane){setArm(u,'R',{down:1.2,back:-.35-Math.max(0,c)*.15*w,twist:0,elbow:.55},0);}else if(st.pole)setArm(u,'R',{down:1.28,back:-.5,twist:0,elbow:.95},0);else setArm(u,'R',Pp,-s*sw);
  B['upperleg01.L'].rotation.x=-s*A;B['upperleg01.R'].rotation.x=s*A;
  B['lowerleg01.L'].rotation.x=w*(Math.max(0,c)*1.05+.06)+(st.cane?.12:0);B['lowerleg01.R'].rotation.x=w*(Math.max(0,-c)*1.05+.06)+(st.cane?.12:0);
  B['foot.L'].rotation.x=w*(-Math.max(0,c)*.3+Math.max(0,s)*.2);B['foot.R'].rotation.x=w*(-Math.max(0,-c)*.3+Math.max(0,-s)*.2);
@@ -754,7 +854,13 @@ const NPC=[
  {id:'mira',name:'Mira',role:'Baker',look:{id:'mira',pose:'mira',mood:'warm',eyes:'#3a2214',hair:'#1e140e',kerchief:'#efe6d4',bun:1,shirt:'#b85a4c',dress:'#7a3a36',apron:'#efe6d4',pants:'#7a3a36',boots:'#4a2e1e'},sched:[[6,'bakery'],[11,'market'],[15,'bakery'],[20,'mirahome']],off:[.6,0]},
  {id:'tobias',name:'Old Tobias',role:'Bellringer',look:{id:'tobias',pose:'tobias',mood:'tired',eyes:'#4a6a7a',hair:'#e4e2da',shirt:'#c8c0b0',vest:'#3e4a56',pants:'#4a4038',boots:'#2a2018',cane:1},sched:[[6,'bench'],[12,'tavern'],[15,'bench'],[18,'tavern'],[21,'bench']],off:[-1,.4]},
  {id:'hensley',name:'Mayor Hensley',role:'Mayor',look:{id:'hensley',pose:'hensley',mood:'smug',eyes:'#3a3a5a',hair:'#3e3838',shirt:'#24243a',coat:1,cravat:1,pants:'#1e1e26',boots:'#121214',hat:'top'},sched:[[6,'henhome'],[10,'hall'],[18,'tavern'],[22,'henhome']],off:[1,-.5]},
- {id:'wren',name:'Wren',role:'Village child',look:{id:'wren',pose:'wren',mood:'sly',eyes:'#4a3020',hair:'#3a2214',pigtails:1,shirt:'#d8b040',pinafore:'#4a6a8a',pants:'#5a5a6a',boots:'#5a3a22'},sched:[[6,'wrenhome'],[7,'well'],[12,'orchard'],[19,'towerside'],[23,'wrenhome']],off:[0,.6]},
+ {id:'wren',name:'Wren',role:'Village child',look:{id:'wren',pose:'wren',mood:'sly',eyes:'#4a3020',hair:'#3a2214',pigtails:1,shirt:'#d8b040',pinafore:'#4a6a8a',pants:'#5a5a6a',boots:'#5a3a22'},sched:[[6,'wrenhome'],[7,'well'],[12,'orchard'],[13,'@tag'],[16.5,'orchard'],[19,'towerside'],[23,'wrenhome']],off:[0,.6]},
+ {id:'bram',name:'Bram',role:'Blacksmith',minor:1,look:{id:'bram',pose:'bram',eyes:'#2a1a10',hair:'#1a1410',hairVol:.004,shirt:'#9a8a74',apron:'#4a2e1e',pants:'#3a3430',boots:'#1e1612',hammer:1},sched:[[6,'forge'],[9,'anvil'],[12.5,'tavern'],[13.5,'anvil'],[17.5,'forge'],[18.5,'tavern'],[22.5,'forge']],off:[0,0]},
+ {id:'elsie',name:'Elsie',role:'Flower seller',minor:1,look:{id:'elsie',pose:'elsie',mood:'warm',eyes:'#5a7a8a',hair:'#d8d4cc',kerchief:'#8a4a6a',bun:1,shirt:'#c8b8a0',dress:'#5a6a4a',apron:'#e8dcc8',pants:'#5a6a4a',boots:'#3a2a20'},sched:[[6,'f2'],[8.5,'flowers'],[12,'f2'],[14,'flowers'],[18,'f2']],off:[0,0]},
+ {id:'pip',name:'Pip',role:'Messenger boy',minor:1,look:{id:'pip',pose:'pip',mood:'happy',eyes:'#4a6a3a',hair:'#9a4a1e',shirt:'#d8c098',vest:'#6a4a2a',pants:'#4a5a6a',boots:'#4a3020',hat:'cap',capC:'#5a3a5a',satchel:1},sched:[[6,'farm'],[7,'post'],[9,'@letters'],[11.5,'produce'],[13,'@tag'],[16.5,'well'],[19,'farm']],off:[1,.6]},
+ {id:'silas',name:'Silas',role:'Lamplighter and cobbler',minor:1,look:{id:'silas',pose:'silas',mood:'tired',eyes:'#4a4a3a',hair:'#6a6058',shirt:'#3e3e32',coat:1,pants:'#2e2e28',boots:'#1e1a16',hat:'cap',pole:1},sched:[[6,'@lampsOff'],[7.5,'f3'],[19.5,'@lampsOn'],[21.2,'tavern'],[23,'f3']],off:[0,0]},
+ {id:'rosa',name:'Rosa',role:'Postmistress',minor:1,look:{id:'rosa',pose:'rosa',mood:'smug',eyes:'#2a1a14',hair:'#1a1412',bun:1,shirt:'#e8e0d0',vest:'#2a3a5a',dress:'#3a5a8a',pants:'#3a5a8a',boots:'#2a2a3a'},sched:[[6,'f1'],[7.5,'post'],[13,'tavern'],[14,'post'],[18,'f1']],off:[0,0]},
+ {id:'otto',name:'Otto',role:'Farmer',minor:1,look:{id:'otto',pose:'otto',mood:'happy',eyes:'#4a5a6a',hair:'#8a6a40',shirt:'#c0a070',vest:'#5a6a3a',pants:'#5a4a3a',boots:'#3a2a1a',hat:'straw'},sched:[[6,'farm'],[6.5,'yard'],[8,'produce'],[16,'yard'],[18.5,'tavern'],[21,'farm']],off:[0,0]},
 ];
 function buildPeople(){
  player=person(playerLook);
@@ -765,7 +871,7 @@ function buildPeople(){
 
 
 /* ---------- game state ---------- */
-const S={loop:1,h:6,seen:{},clues:[],key:false,inv:[],heard:false,phase:'title'};
+const S={loop:1,h:6,seen:{},clues:[],key:false,inv:[],heard:false,events:[],potSaved:false,phase:'title'};
 const CLUES={
  aldous:{t:'Aldous vanished',d:'Master Aldous disappeared the same night the tower clock stopped at 11:59. (Mira, at the market)'},
  key:{t:'The tower key',d:'Mayor Hensley carries the only key to the tower. (Tobias, at the tavern)'},
@@ -776,6 +882,7 @@ const CLUES={
  plans:{t:'Two cranks',d:'The great clock has a FORWARD crank and a BACK crank, the second added by Aldous. (town hall records room)'},
  room:{t:'The empty room',d:'Aldous rented a room at the Brass Owl the night he vanished, and never slept in it. (tavern, upstairs)'},
  letter:{t:'"Do not give it back to me"',d:'Aldous told the Mayor to keep the key from him, and give it to his apprentice instead. (Mayor\'s bedroom)'},
+ dream:{t:"Elsie's dream",d:'Elsie dreams this day every night. In her dream two people climb the tower at eleven, and only one comes down. (Elsie, after you saved her flowerpot)',mem:1},
  face:{t:'The figure in the tower',d:'Someone winds the great clock backwards. They have your face.',mem:1},
 };
 const slotOf=(n,h=S.h)=>{let i=0;n.sched.forEach((s,k)=>{if(h>=s[0])i=k;});return i;};
@@ -806,7 +913,8 @@ let jOpen=false;
 function toggleJ(){if(S.phase==='title')return;jOpen=!jOpen;$('journal').hidden=!jOpen;if(jOpen){unlock();renderJ();blip(440,.04);}}
 function renderJ(){
  $('jLoop').textContent=`Loop ${S.loop}. ${S.clues.length} of ${Object.keys(CLUES).length} clues found.`;
- $('jRows').innerHTML=NPC.map(n=>{const k=S.seen[n.id]||[],met=k.length>0;const segs=n.sched.map((s,i)=>{const e=n.sched[i+1]?n.sched[i+1][0]:24,kn=k.includes(i),lb=spots[s[1]].label;return `<div class="seg ${kn?'k':'u'}" style="width:${(e-s[0])/18*100}%"${kn?` title="${lb}, ${s[0]}:00 to ${e}:00"`:''}>${kn?lb:'?'}</div>`;}).join('');return `<div class="row"><div><b>${met?n.name:'Unknown'}</b><small>${met?n.role:'Not met yet'}</small></div><div class="bar">${segs}</div></div>`;}).join('');
+ $('jRows').innerHTML=NPC.map(n=>{const k=S.seen[n.id]||[],met=k.length>0;const segs=n.sched.map((s,i)=>{const e=n.sched[i+1]?n.sched[i+1][0]:24,kn=k.includes(i),lb=spots[s[1]].label;return `<div class="seg ${kn?'k':'u'}" style="width:${(e-s[0])/18*100}%"${kn?` title="${lb}, ${fmt(s[0])} to ${fmt(e)}"`:''}>${kn?lb:'?'}</div>`;}).join('');return `<div class="row"><div><b>${met?n.name:'Unknown'}</b><small>${met?n.role:'Not met yet'}</small></div><div class="bar">${segs}</div></div>`;}).join('');
+ $('jEv').innerHTML=S.events.length?S.events.slice().sort((a,b)=>(EVT[a].t==='00:00'?'24':EVT[a].t).localeCompare(EVT[b].t==='00:00'?'24':EVT[b].t)).map(id=>`<div class="clue${id==='potsaved'?' m':''}"><b>${EVT[id].t}</b><p>${EVT[id].d}</p></div>`).join(''):'<p class="n">Nothing yet. Watch the village.</p>';
  $('jInv').innerHTML=S.inv.length?S.inv.map(id=>`<div class="clue"><b>${ITEMS[id].t}</b><p>${ITEMS[id].d}</p></div>`).join(''):'<p class="n">Empty.</p>';
  $('jClues').innerHTML=S.clues.length?S.clues.map(id=>{const c=CLUES[id];return `<div class="clue${c.mem?' m':''}"><b>${c.t}</b>${c.mem?'<em>Memory</em>':''}<p>${c.d}</p></div>`;}).join(''):'<p class="n">Nothing yet. Talk to people, and try again at different hours.</p>';
 }
@@ -814,8 +922,40 @@ const tk=$('ticks');for(let i=0;i<12;i++){const a=i/12*Math.PI*2,l=i%3?3:6;tk.in
 const labs=NPC.map(()=>{const d=document.createElement('div');d.className='lab';d.hidden=true;$('labs').appendChild(d);return d;});
 
 /* ---------- dialogue ---------- */
+const LINES2={
+ bram:(sp,h,m)=>{
+  if(sp==='anvil')return{p:["{stern}Mind the sparks, apprentice.","{thinking}One horseshoe a day. I hang it on the rack every evening. Every morning the peg's empty again. And somehow I'm never surprised."]};
+  if(sp==='tavern')return h>=18.5?{p:["{happy}Aldous taught me this jig. Thirteen bars, he said. Never twelve.","{thinking}Never asked him why. Didn't seem important at the time."]}:{p:["{laugh}Lunch! Hammering works up an appetite. Same stew as always. Best stew there is."]};
+  return{p:["{tired}Even a smith has to sleep sometime. Off with you."]};},
+ elsie:(sp,h,m)=>{
+  if(S.potSaved&&h>=11&&!m('dream'))return{p:["{surprise}You saved my forget-me-nots? The pot by my door?","{worried}How strange. I dream about this day, you know. Every night, the same dream. In it, the pot always falls.","{scared}And at eleven, two people climb the tower. Only one of them comes down."],clue:'dream'};
+  if(sp==='flowers')return{p:[POT.st==='broken'?"{sad}My forget-me-nots fell off the shelf and smashed. I could have sworn I'd moved that pot.":"{warm}Forget-me-nots, dear? Lovely name. I keep forgetting I've already sold them.","{thinking}The same people buy the same flowers every day. You've never bought any. You must be new."]};
+  return{p:["{tired}My knees, my knees. Tea, then bed. Mind the step."]};},
+ pip:(sp,h,m)=>{
+  if(sp==='@letters')return{p:["{excited}Can't stop! Thirteen letters, thirteen doors!","{thinking}Every letter's postmarked today. And one says DELIVER TOMORROW. How am I supposed to do that?"]};
+  if(sp==='@tag')return{p:["{laugh}Can't talk, I'm IT! Wren cheats. She always knows where I'm going to run!"]};
+  if(sp==='post')return{p:["{happy}Sorting the post! Rosa lets me lick the stamps."]};
+  if(sp==='produce')return{p:["{happy}Turnips! Dad says they grow back overnight. Every night. That's normal, right?"]};
+  if(sp==='well')return{p:["{sly}Wren says if you shout into the well, it shouts back tomorrow."]};
+  return{p:["{tired}Dad says bed. I'm not tired. *yawns*"]};},
+ silas:(sp,h,m)=>{
+  if(sp==='@lampsOn'||sp==='@lampsOff')return{p:["{tired}Eight lamps, dusk and dawn. I could do the round blindfolded.","{thinking}Sometimes I find one already lit. As if someone did my round for me, an hour early."]};
+  if(sp==='f3')return{p:["{thinking}Master Aldous's shoes. 'Ready tomorrow,' says the ticket.","{sad}They've been ready tomorrow for as long as I can remember."]};
+  if(sp==='tavern')return{p:["{drunk}One cup after the round. Just the one. Same cup as yesterday."]};
+  return{p:["{tired}Mm? Oh. Evening."]};},
+ rosa:(sp,h,m)=>{
+  if(sp==='post')return{p:["{smug}Nothing leaves Hollowmere by post. The coach never comes.","{thinking}Nobody seems to mind. I don't mind either. Isn't that odd?"]};
+  if(sp==='tavern')return{p:["{happy}My lunch hour. Don't tell anyone, but I steal a pickle off Bram's plate every day. He never notices."]};
+  return{p:["{warm}I'm weaving a cloth for my sister's wedding. I'm always halfway done. Always exactly halfway."]};},
+ otto:(sp,h,m)=>{
+  if(sp==='yard')return{p:["{happy}Seven hens, seven eggs, every morning. Never six, never eight.","{laugh}Biscuit! Leave the hens be!"]};
+  if(sp==='produce')return{p:["{laugh}Fresh turnips! Same as yesterday's, only fresher!"]};
+  if(sp==='tavern')return{p:["{drunk}Bram's jig! Thirteen bars! I count 'em every night. Never figured out why it bothers me."]};
+  return{p:["{tired}Up with the rooster, down with the sun. Night, apprentice."]};},
+};
 function lines(n){
  const h=S.h,sp=n.sched[slotOf(n)][1],m=id=>S.clues.includes(id);
+ if(LINES2[n.id])return LINES2[n.id](sp,h,m);
  if(n.id==='mira'){
   if(sp==='bakery'&&h<11)return{p:["{happy}Morning, apprentice! The bread's still warm.","{thinking}Strange... I could swear I pulled this exact loaf out of the oven yesterday."]};
   if(sp==='market')return{p:["{warm}Master Aldous bought a honey bun from me every noon, regular as clockwork.","{sad}Then one night he simply vanished. The tower clock stopped that same hour. 11:59. It hasn't moved since."],clue:'aldous'};
@@ -837,13 +977,15 @@ function lines(n){
   if(sp==='tavern')return{p:["{laugh}A toast! To another perfectly ordinary day in Hollowmere!",m('thirteen')&&!S.key?"{surprise}...Did you say something about the bell? Come and see me at the town hall. Tomorrow. Er... today.":"{happy}Same as yesterday. Same as tomorrow. Ha!"]};
   return{p:["{stern}Not now, apprentice. I'm composing a very important speech."]};
  }
+ if(sp==='@tag')return{p:["{excited}Pip's IT! I always know where he'll run. I've seen it before. Lots of times."]};
  if(sp==='well')return{p:["{excited}I dropped a coin in the well and it fell UP.","{sly}Don't tell anyone. Especially not the Mayor."]};
  if(sp==='orchard')return{p:["{thinking}Have you noticed? In the afternoon the shadows here point the wrong way.","{smug}Grown-ups never notice anything."]};
  if(sp==='towerside')return{p:["{scared}Every night at eleven, someone climbs the tower. I hear the steps on the stairs.","{excited}But nobody's ever there. Spooky, right?"],clue:'steps'};
  return{p:["{sly}Shh! I'm supposed to be asleep."]};
 }
 function talk(n){
- const r=lines(n),sl=slotOf(n),a=S.seen[n.id]||(S.seen[n.id]=[]);let upd=false;
+ const r=lines(n),sl=slotOf(n),a=S.seen[n.id]||(S.seen[n.id]=[]);let upd=false;const before=a.includes(sl);
+ if(n.minor&&before&&S.loop>1&&!r.clue&&Math.random()<.45)r.p=r.p.concat(["{thinking}...Strange. I feel like I've told you that before."]);
  if(!a.includes(sl)){a.push(sl);upd=true;}
  n.talking=true;
  say(n.name,r.p,()=>{n.talking=false;if(upd)toast(`Journal: ${n.name}'s routine updated`);if(r.clue)addClue(r.clue);if(r.act)r.act();});
@@ -1047,7 +1189,7 @@ mkRoom('hall',{w:10,d:8,h:4.4,stone:1,wall:'#e8e0d0',wins:[['L',-1.5],['L',1.5],
   rt(r,-2.4,-d/2+.5,1.6,'the portrait',["Master Aldous, the clockwright. The painter gave him a pocket watch.","The watch has no hands."]);
   rt(r,w/2-.5,-.4,1.4,'the cabinet',["Locked. Through the keyhole: rows of identical speeches, all dated today."]);}});
 
-mkRoom('tavern',{w:9,d:7,h:3.4,wall:'#dcc6a2',wins:[['L',-1.3],['L',1.6],['B',-2.6]],npc:{tobias:[-2.15,-1.5,1.38],hensley:[-1.1,-1.3,-1.76]},
+mkRoom('tavern',{w:9,d:7,h:3.4,wall:'#dcc6a2',wins:[['L',-1.3],['L',1.6],['B',-2.6]],npc:{tobias:[-2.15,-1.5,1.38],hensley:[-1.1,-1.3,-1.76],bram:[.4,-2.2,0],silas:[1.4,.2,Math.PI/2],otto:[-.1,1.35,Math.PI],rosa:[-2.5,1.2,0]},
  build:r=>{const {w,d}=r;
   counter(r,2.75,-.3,-Math.PI/2,4.2);for(let i=0;i<4;i++)stool(r,1.95,-1.9+i*1.05,.7);for(let i=0;i<5;i++)mug(r,2.75,1.07,-1.9+i*.8+rnd()*.2);
   for(let i=0;i<4;i++)keg(r,w/2-.45,-1.9+i*.95,.75,true);shelf(r,w/2-.2,-d/2+.6,-Math.PI/2,1.4,2.2,'jars');
@@ -1087,14 +1229,14 @@ mkRoom('wrenhome',{w:6,d:5,h:2.9,wall:'#e2d6bc',wins:[['L',-.6],['B',-1.4]],npc:
   paint(r,-w/2+.04,1.6,.7,Math.PI/2,.55,.55,PAINT.kid);paint(r,-.4,1.7,-d/2+.04,0,.5,.5,PAINT.kid);hanging(r,.6,0,'lantern');
   rt(r,-w/2+.3,.7,1.6,'the drawing',["A child's drawing of the tower, in blue crayon.","She drew thirteen bells around it. And a small figure at the top, waving."]);}});
 
-mkRoom('f1',{w:6,d:6,h:3,wall:'#e4cca8',wins:[['L',0],['R',.8]],
+mkRoom('f1',{w:6,d:6,h:3,wall:'#e4cca8',wins:[['L',0],['R',.8]],npc:{rosa:[-.6,-.75,Math.PI]},
  build:r=>{const {w,d}=r;{const p=pc(r,-.6,-1.6,0);const m=woodDM;for(const s of[-1,1]){box(.1,1.6,.1,m,s*.8,.8,-.3,p);box(.1,1,.1,m,s*.8,.5,.4,p);}box(1.7,.1,.1,m,0,1.55,-.3,p);box(1.7,.1,.1,m,0,.95,.4,p);box(1.7,.08,.8,m,0,.25,0,p);const c=new T.Mesh(new T.PlaneGeometry(1.4,.75),L({map:rugT,color:'#7a4a8a',side:T.DoubleSide}));c.position.set(0,1.2,.06);c.rotation.x=-.75;p.add(c);sol(r,-.6,-1.6,0,.9,.5);}
   {const p=pc(r,1.6,-1.6,0);const wh=new T.Mesh(new T.TorusGeometry(.4,.03,6,18),woodLM);wh.position.set(0,.75,0);wh.rotation.y=Math.PI/2;p.add(wh);box(.8,.1,.25,woodDM,0,.3,0,p);box(.06,.45,.06,woodDM,0,.55,0,p);keep(wh);ANIM.push({r,f:(dt,t)=>{wh.rotation.x=t*1.5;}});solc(r,1.6,-1.6,.45);}
   for(let i=0;i<6;i++){const y=new T.Mesh(new T.SphereGeometry(.12,8,6),L({color:['#c04a4a','#4a6ac0','#d8b040','#6a9a4a','#f0e8d8','#8a4a8a'][i]}));y.position.set(-2.4+(i%3)*.26,.13+(i/3|0)*.2,1.8+(i%2)*.1);r.g.add(y);}
   bed(r,w/2-.65,1.5,-Math.PI/2,1,1.9,'#6a8aa0');table(r,-1.4,1.1,0,1,.7);chair(r,-1.4,1.65,Math.PI);fireplace(r,-w/2+.35,0,Math.PI/2);hanging(r,0,0,'lantern');
   rt(r,-.6,-1.6,1.7,'the loom',["Half-finished cloth on the loom. The pattern repeats, and repeats...","...and then, halfway up, it starts running backwards."]);}});
 
-mkRoom('f2',{w:6,d:6,h:3,wall:'#e8dcc4',wins:[['L',-.8],['B',1.6]],
+mkRoom('f2',{w:6,d:6,h:3,wall:'#e8dcc4',wins:[['L',-.8],['B',1.6]],npc:{elsie:[1.3,.35,Math.PI]},
  build:r=>{const {w,d}=r;for(const [x,z] of[[-1.8,-1.2],[-.4,-1.6],[1,-1],[-1.2,.8],[.6,.6],[1.8,1.4]])herbs(r,x,z);
   table(r,0,-.2,0,1.8,.8);{const p=pc(r,-.4,-.2,0,.82);cyl(.1,.07,.1,10,L({color:'#8a8478'}),0,.05,0,p);box(.02,.18,.02,woodLM,.03,.15,0,p);}for(let i=0;i<5;i++)cyl(.04,.045,.12+rnd()*.1,7,glassMs[i],.1+i*.14,.88,-.1+(rnd()-.5)*.2,r.g);
   shelf(r,w/2-.22,-1,-Math.PI/2,1.8,2.2,'jars');shelf(r,-w/2+.22,.6,Math.PI/2,1.4,1.8,'jars');
@@ -1102,7 +1244,7 @@ mkRoom('f2',{w:6,d:6,h:3,wall:'#e8dcc4',wins:[['L',-.8],['B',1.6]],
   bed(r,w/2-.6,1.7,-Math.PI/2,.95,1.8,'#7a8a4a');chair(r,0,.5,Math.PI);plant(r,-w/2+.4,0,d/2-.6);plant(r,-w/2+.9,0,d/2-.45);
   rt(r,w/2-.5,-1,1.6,'the bottles',["Labels in a neat hand: \"Sleep.\" \"Forgetting.\" \"Again.\"","The one marked \"Again\" is empty."]);}});
 
-mkRoom('f3',{w:6,d:5,h:3,wall:'#dccab0',wins:[['R',-.5],['B',-1.4]],
+mkRoom('f3',{w:6,d:5,h:3,wall:'#dccab0',wins:[['R',-.5],['B',-1.4]],npc:{silas:[.4,-.95,Math.PI]},
  build:r=>{const {w,d}=r;table(r,.4,-d/2+.6,0,2,.8,.8);for(let i=0;i<5;i++)box(.1,.12,.25,L({color:['#3a2618','#5a3a22','#7a4a2a'][i%3]}),-.4+i*.35,.88,-d/2+.6,r.g);for(const x of[-.2,.8])cyl(.12,.12,.6,10,L({color:'#8a5a32'}),x,.85,-d/2+.85,r.g).rotation.z=Math.PI/2;
   stool(r,.4,-d/2+1.35,.5);shelf(r,-w/2+.22,-.4,Math.PI/2,1.8,2,'boots');shelf(r,w/2-.22,.8,-Math.PI/2,1.2,1.6,'boots');
   fireplace(r,-1.8,d/2-.35,Math.PI);bed(r,w/2-.6,-1.1+.1,-Math.PI/2,.9,1.8,'#8a6a4a');crate(r,1,.9,.3,.5);hanging(r,0,0,'lantern');rug(r,-.3,.6,0,1.6,1.2,'#6a4a3a');
@@ -1154,6 +1296,38 @@ mkRoom('henhome_up',{upper:'henhome',stair:[1.3,3.8],w:8,d:7,h:2.7,wall:'#e2d8cc
   rug(r,-.4,.3,0,2.6,1.8,'#7a2a2a');hanging(r,-.4,-.5,'lantern');
   rt(r,w/2-.6,-.6,1.5,'the letter',["A letter in Aldous's hand, addressed to the Mayor:","\"Keep the key. Whatever I say tomorrow, do not give it back to me. Give it to my apprentice. They will understand.\""],null,'letter');
   rt(r,-w/2+.4,.8,1.4,'the mirror',["You look tired. For a second your reflection looks much, much older."]);}});
+
+
+/* the new villagers' rooms */
+const letterT=mk(64,32,g=>{g.fillStyle='#3a2a1e';g.fillRect(0,0,64,32);for(let y=0;y<32;y+=8)for(let x=0;x<64;x+=8){g.fillStyle='#2a1e14';g.fillRect(x,y,8,8);g.fillStyle='#4a3626';g.fillRect(x+1,y+1,6,6);if(rnd()<.75){g.fillStyle=rnd()<.8?'#efe6d0':'#d8c8a0';g.fillRect(x+1,y+2+rnd()*2|0,6,3);g.fillStyle='#a03a2a';g.fillRect(x+3,y+3,1,1);}}});
+mkRoom('forge',{w:7,d:6,h:3.2,stone:1,wall:'#d4c8b4',wains:false,wins:[['L',0],['R',-.8]],npc:{bram:[-.4,.6,Math.PI]},
+ build:r=>{const {w,d}=r;fireplace(r,-1.2,-d/2+.35,0,true);
+  {const p=pc(r,1.2,-1.2,0);box(.4,.55,.4,darkBeamM,0,.27,0,p);box(.6,.14,.3,ironM,0,.62,0,p);box(.36,.18,.24,ironM,-.05,.76,0,p);sol(r,1.2,-1.2,0,.35,.3);}
+  {const p=pc(r,w/2-.1,-.6,-Math.PI/2,1.5);box(1.8,.08,.08,ironM,0,.6,0,p);for(let i=0;i<6;i++)box(.04,.45,.04,ironM,-.75+i*.3,.35,.03,p);for(let i=0;i<4;i++){const hs=new T.Mesh(new T.TorusGeometry(.09,.02,5,10,Math.PI*1.4),ironM);hs.position.set(-.5+i*.33,-.2,.04);p.add(hs);}}
+  bed(r,-w/2+.65,1.6,0,1.1,1.95,'#6a5a4a');table(r,1.3,1.4,0,1.2,.8);stool(r,1.3,2.05);mug(r,1.1,.8,1.3);loaf(r,1.5,.8,1.5);keg(r,w/2-.5,d/2-.6,.75);
+  {const p=pc(r,-w/2+.04,-.6,Math.PI/2,1.5);const f=new T.Group();p.add(f);box(.12,.5,.05,woodLM,0,0,0,f);const bd=new T.Mesh(new T.SphereGeometry(.14,10,8),woodLM);bd.scale.set(1,1.3,.4);bd.position.y=-.3;f.add(bd);}
+  hanging(r,0,.2,'lantern');rug(r,-.2,1,0,1.8,1.2,'#6a3a2a');
+  rt(r,w/2-.4,-.6,1.5,'the horseshoe rack',["Pegs for a hundred horseshoes. Only one is hanging there.","It is the one Bram forges every day. Every morning, the peg is empty again."]);
+  rt(r,-w/2+.4,-.6,1.4,'the fiddle',["A fiddle with a carved owl on the scroll. Thirteen notches are cut into the neck."]);}});
+
+mkRoom('post',{w:6,d:5,h:3,wall:'#ead8bc',wins:[['L',0],['R',0],['B',-1.6]],npc:{rosa:[.9,-1.25,0],pip:[-1.5,-.3,Math.PI/2]},
+ build:r=>{const {w,d}=r;counter(r,.6,-.6,0,3.2);{const p=pc(r,.6,-d/2+.12,0,.3);box(3,2.3,.24,woodDM,0,1.15,0,p);const lt=new T.Mesh(new T.PlaneGeometry(2.8,2.1),L({map:rep(letterT,2,2)}));lt.position.set(0,1.15,.125);p.add(lt);}
+  {const p=pc(r,-.6,-.6,0,1.03);box(.5,.03,.3,brassM,0,.06,0,p);cyl(.02,.02,.3,6,brassM,0,.2,0,p);box(.5,.02,.02,brassM,0,.36,0,p);for(const s of[-1,1])cyl(.1,.06,.04,10,brassM,s*.24,.28,0,p);}
+  for(let i=0;i<5;i++){const s=new T.Mesh(new T.PlaneGeometry(.18,.12),clothW);s.rotation.set(-Math.PI/2,0,rnd());s.position.set(1.4+(rnd()-.5)*.4,1.04+i*.003,-.6+(rnd()-.5)*.2);r.g.add(s);}
+  for(const [x,z] of[[-2.4,1.4],[-2.2,.7],[-1.7,1.6]])sack(r,x,z);table(r,1.6,1.3,0,1,.6,.76);chair(r,1.6,1.85,Math.PI);hanging(r,0,.6,'lantern');paint(r,-w/2+.04,1.6,-.6,Math.PI/2,.9,.7,PAINT.map);
+  rt(r,.6,-d/2+.4,1.8,'the pigeonholes',["Letters for every house in Hollowmere. Every one is postmarked today.","One is addressed to \"The Apprentice, The Workshop.\" Stamped: DELIVER TOMORROW."]);
+  rt(r,-2.2,1.1,1.4,'the mailbags',["Bags of outgoing post. The coach that would carry them never comes. Nobody seems to mind."]);}});
+
+mkRoom('farm',{w:8,d:6,h:3,wall:'#e8d8bc',wins:[['L',-.5],['R',.6],['B',-2.2],['B',2.2]],npc:{otto:[2.4,.3,-Math.PI/2],pip:[-1.3,1.3,2.4]},
+ build:r=>{const {w,d}=r;fireplace(r,-1.4,-d/2+.35,0,true);{const c=new T.Mesh(new T.SphereGeometry(.3,10,8,0,6.283,Math.PI*.35,Math.PI*.65),ironM);c.position.set(-1.4,.6,-d/2+.8);r.g.add(c);}
+  table(r,.6,.3,0,2.4,1,.78);for(const s of[-1,1])for(const k of[-.6,.6])chair(r,.6+k,.3+s*.75,s>0?Math.PI:0);for(let i=0;i<3;i++)loaf(r,.2+i*.35,.8,.3);
+  {const p=pc(r,0,0,0);cyl(.22,.2,.12,10,L({color:'#b8946c'}),1.4,.85,.2,r.g);for(let i=0;i<7;i++){const e=new T.Mesh(new T.SphereGeometry(.05,8,6),L({color:'#f4ecdc'}));e.scale.y=1.3;e.position.set(1.4+Math.cos(i)*.1,.94,.2+Math.sin(i)*.1);r.g.add(e);}}
+  {const p=pc(r,w/2-.5,-1.6,0);cyl(.18,.22,.9,10,L({map:woodT,color:'#b89070'}),0,.45,0,p);cyl(.02,.02,.6,5,woodLM,0,1.1,0,p);solc(r,w/2-.5,-1.6,.3);}
+  for(const [x,z] of[[-w/2+.5,1.8],[-w/2+.5,1.1]])sack(r,x,z);shelf(r,w/2-.22,1,-Math.PI/2,1.6,1.8,'jars');herbs(r,-.5,-1);herbs(r,1.5,-1.2);
+  {const h=new T.Mesh(new T.SphereGeometry(.18,8,6),L({color:'#a8584a'}));h.scale.set(1,1.6,.9);h.position.set(.4,r.h-.6,-1.6);r.g.add(h);}
+  bed(r,-w/2+.65,-.4,0,.9,1.7,'#8a9a5a');hanging(r,.6,.3,'lantern');rug(r,.6,.3,0,3.4,2,'#8a5a3a');
+  rt(r,1.4,.2,1.4,'the egg basket',["Seven eggs. There are always seven eggs."]);
+  rt(r,w/2-.5,-1.6,1.4,'the butter churn',["Half-churned. Pip was meant to finish it yesterday. And the day before."]);}});
 
 // house doors lead in
 DOORS.forEach(dd=>{if(INT[dd.id])things.push({x:dd.x,z:dd.z,r:2,label:dd.label||'the house',verb:'Enter',use:()=>enterRoom(dd.id)});});
@@ -1267,6 +1441,172 @@ function updAmb(dt){
  if(!inR&&night>.5){amb.cri+=dt*.7;while(amb.cri>1){amb.cri-=1;const f=4200+Math.random()*600;for(let i=0;i<3;i++){const o=AC.createOscillator(),g=AC.createGain(),s0=t+i*.07;o.frequency.value=f;g.gain.setValueAtTime(0,s0);g.gain.linearRampToValueAtTime(.012,s0+.01);g.gain.exponentialRampToValueAtTime(.0001,s0+.05);o.connect(g);g.connect(amb.out);o.start(s0);o.stop(s0+.06);}}}
 }
 
+
+/* ---------- the life of the village: routes, lamps, animals, daily events, sounds ---------- */
+const ROUTES={
+ '@letters':{label:'Delivering letters',speed:4.2,run:1},
+ '@tag':{label:'Playing tag',speed:3.7,run:1,loop:1,start:n=>n.id==='wren'?5:0},
+ '@lampsOn':{label:'Lighting the lamps',speed:2.9,reach:q=>{lamps[q[2]].want=1;}},
+ '@lampsOff':{label:'Putting out the lamps',speed:2.9,reach:q=>{lamps[q[2]].want=0;}},
+};
+{const lampOrder=()=>{const a0=Math.atan2(spots.f3.x,spots.f3.z);return lamps.map((l,i)=>{const d=Math.hypot(l.x,l.z)||1;return[l.x-l.x/d*.9,l.z-l.z/d*.9,i,((Math.atan2(l.x,l.z)-a0)+12.566)%6.283];}).sort((a,b)=>a[3]-b[3]);};
+ ROUTES['@lampsOn'].P=lampOrder();ROUTES['@lampsOff'].P=lampOrder();
+ const keys=['post','f2','workshop','f3','forge','bakery','wrenhome','farm','mirahome','henhome','tavern','f1','hall'],a0=Math.atan2(spots.post.x,spots.post.z);
+ ROUTES['@letters'].P=keys.map(k=>[spots[k].x,spots[k].z,k,((Math.atan2(spots[k].x,spots[k].z)-a0)+12.566)%6.283]).sort((a,b)=>a[3]-b[3]).concat([[spots.post.x,spots.post.z]]);
+ ROUTES['@tag'].P=Array.from({length:10},(_,i)=>{const a=i/10*6.283;return[14.5+Math.cos(a)*3.4,23.6+Math.sin(a)*2.4];});
+ for(const k in ROUTES){const q=ROUTES[k].P[0];spots[k]={x:q[0],z:q[1],label:ROUTES[k].label};}}
+function routeInit(n,key){const R_=ROUTES[key];n.rk=key;n.ri=R_.start?R_.start(n):0;n.rdone=false;
+ if(key==='@lampsOn')lamps.forEach(l=>l.want=0);if(key==='@lampsOff')lamps.forEach(l=>l.want=1);}
+function updLamps(dt){const sil=NPC.find(n=>n.id==='silas'),k=sil.sched[slotOf(sil)][1];
+ if(k!=='@lampsOn'&&k!=='@lampsOff'){const w=(S.h>=19.5||S.h<6)?1:0;lamps.forEach(l=>l.want=w);}
+ lamps.forEach(l=>{l.on+=(l.want-l.on)*Math.min(1,dt*2.5);if(l.light)l.light.intensity=night*1.7*l.on;l.mat.emissiveIntensity=night*1.4*l.on+.04;});}
+
+/* small models with vertex colours, merged into one geometry */
+const vcM=L({vertexColors:true});
+const M4=(x,y,z,sx,sy,sz,rx,ry,rz)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx||0,ry||0,rz||0)),new T.Vector3(sx||1,sy||sx||1,sz||sx||1));
+function mergeParts(parts){const P=[],N=[],C=[];for(const [geo,col,m] of parts){const g=geo.index?geo.toNonIndexed():geo.clone();g.applyMatrix4(m);const p=g.attributes.position.array,nn=g.attributes.normal.array,c=new T.Color(col);for(let i=0;i<p.length;i++){P.push(p[i]);N.push(nn[i]);}for(let i=0;i<p.length/3;i++)C.push(c.r,c.g,c.b);}
+ const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(P,3));G.setAttribute('normal',new T.Float32BufferAttribute(N,3));G.setAttribute('color',new T.Float32BufferAttribute(C,3));return G;}
+const SPH=(r,a,b)=>new T.SphereGeometry(r,a||8,b||6),CN=(r,h,s)=>new T.ConeGeometry(r,h,s||6),CY=(a,b,h,s)=>new T.CylinderGeometry(a,b,h,s||6),BX=(x,y,z)=>new T.BoxGeometry(x,y,z);
+const dummy=new T.Object3D(),_m=new T.Matrix4(),_m2=new T.Matrix4(),_c=new T.Color();
+
+// hens
+const henGeo=mergeParts([[SPH(.16,9,7),'#ffffff',M4(0,.3,0,1,.85,1.25)],[CN(.11,.22,6),'#ffffff',M4(0,.4,-.2,1,1,1,-.9)],[SPH(.085,8,6),'#ffffff',M4(0,.48,.16)],[CN(.025,.08,5),'#e8a030',M4(0,.47,.27,1,1,1,Math.PI/2)],[BX(.02,.06,.08),'#d02a2a',M4(0,.57,.16)],[SPH(.025,5,4),'#d02a2a',M4(0,.41,.22)],[CY(.012,.012,.18),'#e8a030',M4(.05,.1,0)],[CY(.012,.012,.18),'#e8a030',M4(-.05,.1,0)],[SPH(.015,4,3),'#111111',M4(.05,.5,.22)],[SPH(.015,4,3),'#111111',M4(-.05,.5,.22)]]);
+const HENS=new T.InstancedMesh(henGeo,L({vertexColors:true}),7);HENS.castShadow=true;scene.add(HENS);
+const hens=Array.from({length:7},(_,i)=>{HENS.setColorAt(i,_c.set(['#f4efe6','#c87a3a','#8a4a2a','#f4efe6','#d8a060','#3a3030','#f0e6d0'][i]));const a=rnd()*6.28;return{x:yard.x+Math.cos(a)*2,z:yard.z+Math.sin(a)*2,h:rnd()*6,m:0,t:rnd()*2,pk:0,hid:0};});
+// pigeons
+const pigBody=mergeParts([[SPH(.09,8,6),'#8a8e98',M4(0,.12,0,1,.9,1.5)],[SPH(.055,7,5),'#6a6e7a',M4(0,.2,.12)],[CN(.015,.04,4),'#d8b0a0',M4(0,.2,.18,1,1,1,Math.PI/2)],[BX(.08,.02,.12),'#5a5e68',M4(0,.12,-.16)],[SPH(.05,6,4),'#6a8a7a',M4(0,.15,.08,1.2,.8,.8)]]);
+const pigWing=mergeParts([[BX(.16,.015,.1),'#7a7e88',M4(.08,0,0)]]),vcM2=L({vertexColors:true,side:T.DoubleSide});
+const NPg=14,PIGB=new T.InstancedMesh(pigBody,L({vertexColors:true}),NPg),PIGL=new T.InstancedMesh(pigWing,vcM2,NPg),PIGR=new T.InstancedMesh(pigWing,vcM2,NPg);scene.add(PIGB,PIGL,PIGR);
+const pigSpot=()=>{for(let k=0;k<30;k++){const a=rnd()*6.283,r=6+rnd()*7,x=Math.cos(a)*r,z=Math.sin(a)*r;if(!blocked(x,z,.6))return[x,z];}return[6,6];};
+const pigs=Array.from({length:NPg},()=>{const [x,z]=pigSpot();return{x,y:0,z,h:rnd()*6,m:'g',t:rnd()*3,a:0,fl:0,tx:0,tz:0,ty:0};});
+// the cat and the dog
+function beast(body,legC,legs,lh){const g=new T.Group();scene.add(g);const b=new T.Mesh(body,vcM);b.castShadow=true;g.add(b);g.userData.legs=legs.map(([x,z])=>{const l=new T.Mesh(CY(.028,.022,lh,5),new T.MeshLambertMaterial({color:legC}));l.geometry.translate(0,-lh/2,0);l.position.set(x,lh,z);g.add(l);return l;});g.userData.body=b;return g;}
+const cat=beast(mergeParts([[SPH(.12,9,7),'#e0883a',M4(0,.24,0,1,.9,1.9)],[SPH(.09,8,6),'#e0883a',M4(0,.33,.24)],[CN(.03,.06,4),'#e0883a',M4(.045,.41,.24)],[CN(.03,.06,4),'#e0883a',M4(-.045,.41,.24)],[CY(.018,.012,.34,5),'#e0883a',M4(0,.36,-.3,1,1,1,-.7)],[SPH(.02,4,3),'#2a3a10',M4(.035,.35,.31)],[SPH(.02,4,3),'#2a3a10',M4(-.035,.35,.31)],[SPH(.04,6,4),'#f4e6d0',M4(0,.3,.31,1,.7,.6)]]),'#d07a30',[[.06,.15],[-.06,.15],[.06,-.15],[-.06,-.15]],.2);
+const dog=beast(mergeParts([[SPH(.17,9,7),'#c8a070',M4(0,.4,0,1,.95,1.7)],[SPH(.12,8,6),'#c8a070',M4(0,.56,.3)],[BX(.1,.08,.12),'#b08a5a',M4(0,.52,.42)],[SPH(.025,4,3),'#1a1410',M4(0,.54,.48)],[BX(.05,.12,.08),'#7a5a3a',M4(.1,.6,.28,1,1,1,0,0,.4)],[BX(.05,.12,.08),'#7a5a3a',M4(-.1,.6,.28,1,1,1,0,0,-.4)],[CY(.025,.015,.25,5),'#c8a070',M4(0,.52,-.32,1,1,1,-1)],[CY(.13,.13,.03,10),'#8a2a2a',M4(0,.5,.2,1,1,1,1.2)]]),'#b8905e',[[.09,.2],[-.09,.2],[.09,-.2],[-.09,-.2]],.3);
+const CAT={g:cat,sched:[[6,'bakery',1.4],[11,'market',-1.3],[15,'well',1.7],[20,'mirahome',1.2]],sp:1.2},DOG={g:dog,sp:3};
+function beastMove(B_,tx,tz,dt,speed,idle){const g=B_.g,dx=tx-g.position.x,dz=tz-g.position.z,d=Math.hypot(dx,dz),u=g.userData;let mv=false;
+ if(d>.25){const s=Math.min(d,(d>4?speed*1.6:speed)*dt);g.position.x+=dx/d*s;g.position.z+=dz/d*s;collide(g.position,.25);let a=Math.atan2(dx,dz)-g.rotation.y;a=Math.atan2(Math.sin(a),Math.cos(a));g.rotation.y+=a*Math.min(1,dt*6);mv=true;}
+ u.ph=(u.ph||0)+(mv?dt*speed*7:0);u.legs.forEach((l,i)=>l.rotation.x=mv?Math.sin(u.ph+(i===0||i===3?0:Math.PI))*.6:0);
+ u.lie=(u.lie||0)+((idle&&!mv?1:0)-(u.lie||0))*Math.min(1,dt*2);u.body.position.y=-u.lie*.12;u.legs.forEach(l=>l.scale.y=1-u.lie*.6);return mv;}
+
+/* daily events you can witness: the journal remembers them */
+const EVT={
+ rooster:{t:'06:30',d:"The rooster at Otto's farm crows three times."},
+ lampsoff:{t:'06:00',d:'Silas the lamplighter puts out the street lamps, one by one.'},
+ cart:{t:'08:00',d:"Otto wheels his cart of turnips to the square."},
+ letters:{t:'09:00',d:'Pip runs a letter to every door in the village.'},
+ forge:{t:'09:00',d:'Bram starts hammering at his anvil. One horseshoe, every day.'},
+ pot:{t:'11:00',d:"A flowerpot falls from Elsie's shelf and smashes on the cobbles."},
+ potsaved:{t:'11:00',d:"You caught Elsie's flowerpot before it fell. The day can be changed."},
+ tag:{t:'13:00',d:'Wren and Pip play tag below the orchard. Pip is always "it" first.'},
+ fiddle:{t:'18:30',d:'Bram plays a thirteen-bar jig at the Brass Owl.'},
+ lampson:{t:'19:30',d:'Silas lights the street lamps, one by one.'},
+ toll:{t:'00:00',d:'The great bell tolls thirteen times.'},
+};
+function witness(id){if(!S.events)S.events=[];if(S.events.includes(id))return;S.events.push(id);toast('Every day: '+EVT[id].d);}
+const npcBy=id=>NPC.find(n=>n.id===id);
+const outNear=(x,z,r)=>!room&&Math.hypot(player.position.x-x,player.position.z-z)<r;
+const POT={st:'shelf',ft:0};
+function potReset(){POT.st='shelf';POT.ft=0;potFX.g.visible=true;potFX.g.position.copy(potFX.p0);potFX.g.rotation.set(0,potFX.g.rotation.y,0);potFX.shards.forEach(s=>s.visible=false);}
+things.push({get x(){return potFX.ground.x;},get z(){return potFX.ground.z;},r:1.9,
+ get label(){return POT.st==='broken'?'the broken flowerpot':'the flowerpot';},get verb(){return POT.st==='shelf'&&!S.potSaved&&S.h>=10?'Steady':'Examine';},
+ use:()=>{if(POT.st==='broken')return say('Flowerpot',["Forget-me-nots, scattered over the cobbles.","Elsie will cry about it at noon. She cried about it yesterday."]);
+  if(S.potSaved)return say('Flowerpot',["Safe on its shelf. Something in the day has shifted, very slightly."]);
+  if(S.h>=10){S.potSaved=true;potFX.g.rotation.z=0;return say('Flowerpot',["The pot is creeping toward the edge of the shelf, wobbling.","You push it back to safety. For once, today goes a little differently."],()=>{witness('potsaved');chime();});}
+  say('Flowerpot',["A pot of forget-me-nots on a narrow shelf, a little too close to the edge."]);}});
+things.push({get x(){return cat.position.x;},get z(){return cat.position.z;},r:1.6,label:'the cat',verb:'Pet',use:()=>{purr();say('Marmalade',["The cat purrs, eyes half closed.","Exactly the same purr as yesterday. You're sure of it."]);}});
+things.push({get x(){return dog.position.x;},get z(){return dog.position.z;},r:1.8,label:'the dog',verb:'Pet',use:()=>{bark(1);say('Biscuit',["Biscuit wags his whole back end and leans against your legs.","He doesn't remember you. He's thrilled to meet you anyway."]);}});
+
+/* sounds of the village */
+const outV=(x,z,range)=>{const d=Math.hypot(player.position.x-x,player.position.z-z);return Math.max(0,1-d/range)*(room?.12:1);};
+function tone(type,f0,f1,vol,dur,when,q){if(!AC||!amb||vol<.002)return;const t=AC.currentTime+(when||0),o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);if(f1)o.frequency.exponentialRampToValueAtTime(f1,t+dur);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+dur);let n=o;if(q){const fl=AC.createBiquadFilter();fl.type='bandpass';fl.frequency.value=q;fl.Q.value=2;o.connect(fl);n=fl;}n.connect(g);g.connect(amb.out);o.start(t);o.stop(t+dur+.05);}
+function clang(v){if(v<.01)return;[1,2.76,5.4,8.93].forEach((r,i)=>tone('sine',820*r,0,v*.09/(i+1),1.1-i*.2));if(amb)burst(3500,'highpass',v*.12,.04);}
+function rooster(v){[[0,520,760,.16],[.2,760,700,.14],[.38,760,900,.18],[.62,900,520,.6]].forEach(([w,a,b,d])=>{tone('sawtooth',a,b,v*.05,d,w,1400);tone('square',a/2,b/2,v*.015,d,w,900);});}
+function cluck(v){for(let i=0;i<2;i++)tone('square',420-i*60,280,v*.03,.07,i*.11,900);}
+function bark(v){for(let i=0;i<2;i++){tone('sawtooth',300,180,v*.06,.12,i*.22,700);if(amb)burst(700,'bandpass',v*.08,.1,i*.22);}}
+function flutter(v){if(!amb)return;for(let i=0;i<9;i++)burst(2400,'highpass',v*.05,.03,i*.045);}
+function crash(v){if(!amb)return;burst(1500,'highpass',v*.25,.35);for(let i=0;i<4;i++)tone('sine',1800+Math.random()*2200,0,v*.05,.25,.02+i*.06);}
+function purr(){if(!AC||!amb)return;const t=AC.currentTime;for(let i=0;i<8;i++)burst(180,'lowpass',.12,.12,i*.17);}
+const JIG=[659,587,523,587,659,659,659,0,587,587,587,0,659,784,784,0,659,587,523,587,659,659,659,659,587,587,659,587,523,0,494,523];let fidT=0,fidI=0;
+function fiddle(dt,v){if(!AC||!amb||v<.003)return;fidT+=dt;while(fidT>.19){fidT-=.19;const f=JIG[fidI++%JIG.length];if(f){tone('sawtooth',f,f*1.003,v*.045,.22,0,f*2.2);tone('triangle',f/2,0,v*.02,.2);}}}
+
+/* hammering, sparks, the lamplighter's pole */
+const sparkN=40,sparkG=new T.BufferGeometry(),sparkP=new Float32Array(sparkN*3),sparkV=[];sparkG.setAttribute('position',new T.BufferAttribute(sparkP,3));
+for(let i=0;i<sparkN;i++){sparkV.push([0,0,0,0]);sparkP[i*3+1]=-99;}
+const sparks=new T.Points(sparkG,new T.PointsMaterial({color:'#ffb050',size:.07,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));sparks.frustumCulled=false;scene.add(sparks);
+let sparkI=0;function sparkBurst(p){for(let k=0;k<12;k++){const i=sparkI++%sparkN,a=Math.random()*6.283,s=1+Math.random()*2.5;sparkV[i]=[Math.cos(a)*s,2+Math.random()*2.5,Math.sin(a)*s,.4+Math.random()*.4];sparkP[i*3]=p.x;sparkP[i*3+1]=p.y;sparkP[i*3+2]=p.z;}}
+function npcAct(n,mv,dt){if(n.id!=='bram')return;const u=n.g.userData,key=n.sched[slotOf(n)][1];
+ const work=key==='anvil'&&!mv&&!n.talking&&!n.inRoom&&Math.hypot(n.g.position.x-spots.anvil.x,n.g.position.z-spots.anvil.z)<1&&S.phase==='play';
+ u.hw=(u.hw||0)+((work?1:0)-(u.hw||0))*Math.min(1,dt*4);if(u.hw<.02)return;
+ if(work){turn(n.g,spots.anvil.face,dt);const prev=u.hp||0;u.hp=(prev+dt/1.05)%1;if(prev<.74&&u.hp>=.74||prev>u.hp&&.74>prev){if(!(D&&D.npc===n)&&!jOpen){const v=outV(forgeFX.anvil.x,forgeFX.anvil.z,38);clang(v);sparkBurst(forgeFX.anvil);}}}
+ const p=u.hp||0,up=p<.62?p/.62:p<.74?1-(p-.62)/.12:0,k=u.hw;
+ setArm(u,'R',{down:1.35-k*.25,back:-k*(.5+up*1.9),twist:0,elbow:k*(.25+up*1.2)},0);setArm(u,'L',{down:1.3,back:-k*.5,twist:0,elbow:k*.7},0);}
+
+/* per-frame life */
+let lastH=6,potWas=false;
+function updLife(dt,t){
+ updLamps(dt);
+ const h=S.h,play=S.phase==='play',pp=player.position,nightish=h>=20.5||h<6;
+ millSails.rotation.z-=dt*.45;laundry.forEach((l,i)=>{l.rotation.x=Math.sin(t*2.1+i*1.3)*.22+Math.sin(t*5.3+i)*.06;});
+ // forge glow + sparks
+ forgeFX.light.intensity=.7+Math.sin(t*13)*.1+Math.sin(t*7)*.08+night*.4;
+ for(let i=0;i<sparkN;i++){const v=sparkV[i];if(v[3]<=0){sparkP[i*3+1]=-99;continue;}v[3]-=dt;v[1]-=9.8*dt;sparkP[i*3]+=v[0]*dt;sparkP[i*3+1]=Math.max(.02,sparkP[i*3+1]+v[1]*dt);sparkP[i*3+2]+=v[2]*dt;}sparkG.attributes.position.needsUpdate=true;
+ // carts come and go with their owners
+ produceCart.visible=h>=8.4&&h<16.2;flowerCart.visible=(h>=8.8&&h<12)||(h>=14.3&&h<18);
+ // the falling flowerpot
+ if(POT.st==='shelf'&&!S.potSaved){potFX.g.rotation.z=h>=10.3&&h<11?Math.sin(t*9)*.09*Math.min(1,(h-10.3)*3):0;if(h>=11){POT.st='fall';POT.ft=0;}}
+ if(POT.st==='fall'){POT.ft+=dt;potFX.g.position.y=potFX.p0.y-4.9*POT.ft*POT.ft;potFX.g.rotation.x+=dt*5;if(potFX.g.position.y<=.1){POT.st='broken';potFX.g.visible=false;potFX.shards.forEach(s=>s.visible=true);crash(outV(potFX.ground.x,potFX.ground.z,40));if(outNear(potFX.ground.x,potFX.ground.z,30))witness('pot');}}
+ // rooster at half past six
+ if(play&&lastH<6.5&&h>=6.5){rooster(room?.25:.8);witness('rooster');}lastH=h;
+ // witnessing the rhythm of the day
+ if(play&&!D){const sil=npcBy('silas'),sk=sil.sched[slotOf(sil)][1];
+  if(sk==='@lampsOff'&&outNear(sil.g.position.x,sil.g.position.z,25))witness('lampsoff');
+  if(sk==='@lampsOn'&&outNear(sil.g.position.x,sil.g.position.z,25))witness('lampson');
+  if(produceCart.visible&&h<10&&outNear(produceCart.position.x,produceCart.position.z,25))witness('cart');
+  const pip=npcBy('pip'),pk=pip.sched[slotOf(pip)][1];
+  if(pk==='@letters'&&outNear(pip.g.position.x,pip.g.position.z,18))witness('letters');
+  if(pk==='@tag'&&outNear(pip.g.position.x,pip.g.position.z,22))witness('tag');
+  const br=npcBy('bram');if((br.g.userData.hw||0)>.5&&outNear(spots.anvil.x,spots.anvil.z,30))witness('forge');
+  if(room&&room.id==='tavern'&&br.inRoom==='tavern'&&h>=18.5)witness('fiddle');}
+ // fiddle at the Brass Owl
+ {const br=npcBy('bram'),on=play&&br.inRoom==='tavern'&&h>=18.5&&!(D&&D.npc===br);fiddle(dt,on?(room&&room.id==='tavern'?(OV?.35:1):room?0:outV(spots.tavern.x,spots.tavern.z,20)*.6):0);}
+ // hens
+ hens.forEach((c,i)=>{c.t-=dt;let sp=0;const dpl=room?99:Math.hypot(pp.x-c.x,pp.z-c.z);
+  if(nightish){const dx=coopP.x-c.x,dz=coopP.z-c.z,d=Math.hypot(dx,dz);if(d>.3){c.h=Math.atan2(dx,dz);sp=.8;}else c.hid=1;}
+  else{if(c.hid){c.hid=0;c.x=coopP.x;c.z=coopP.z;}
+   if(dpl<1.7){c.h=Math.atan2(c.x-pp.x,c.z-pp.z);sp=2.4;if(Math.random()<dt*2)cluck(outV(c.x,c.z,15));}
+   else{if(c.t<0){c.m=Math.random()<.5?0:1;c.t=.8+Math.random()*2.2;if(c.m===0)c.h+=(Math.random()-.5)*2.5;}sp=c.m===0?.55:0;if(Math.random()<dt*.04)cluck(outV(c.x,c.z,18)*.6);}
+   const dy=Math.hypot(c.x-yard.x,c.z-yard.z);if(dy>yard.r)c.h=Math.atan2(yard.x-c.x,yard.z-c.z);}
+  c.x+=Math.sin(c.h)*sp*dt;c.z+=Math.cos(c.h)*sp*dt;
+  const pk=c.m===1&&sp===0?Math.abs(Math.sin(t*12+i))*.7:0;
+  dummy.position.set(c.x,sp?Math.abs(Math.sin(t*14+i))*.03:0,c.z);dummy.rotation.set(pk,c.h,0);dummy.scale.setScalar(c.hid?0:1);dummy.updateMatrix();HENS.setMatrixAt(i,dummy.matrix);});
+ HENS.instanceMatrix.needsUpdate=true;
+ // pigeons on the square: they scatter when you come close and roost on the tower at night
+ const runners=NPC.filter(n=>n.rk&&ROUTES[n.rk]&&ROUTES[n.rk].run&&!n.inRoom).map(n=>n.g.position);
+ let flushed=false;
+ pigs.forEach((q,i)=>{q.t-=dt;
+  if(nightish&&q.m!=='r'&&q.m!=='toR'){q.m='toR';const a=Math.floor(Math.random()*4)*Math.PI/2+(Math.random()-.5)*1.2;q.tx=Math.sin(a)*3.35;q.tz=Math.cos(a)*3.35;q.ty=8.2;}
+  if(!nightish&&(q.m==='r'||q.m==='toR')){q.m='land';[q.tx,q.tz]=pigSpot();q.ty=0;}
+  if(q.m==='g'){const thr=(!room&&Math.hypot(pp.x-q.x,pp.z-q.z)<3.2)||runners.some(r=>Math.hypot(r.x-q.x,r.z-q.z)<2.2);
+   if(thr){q.m='fly';q.t=5+Math.random()*5;q.a=Math.atan2(q.x,q.z);q.fr=9+Math.random()*4;q.fy=9+Math.random()*5;flushed=true;}
+   else if(q.t<0){q.t=.6+Math.random()*2;q.w=Math.random()<.5;if(q.w)q.h+=(Math.random()-.5)*2;}
+   if(q.w){q.x+=Math.sin(q.h)*.35*dt;q.z+=Math.cos(q.h)*.35*dt;}}
+  else if(q.m==='fly'){q.a+=dt*.55;const tx=Math.sin(q.a)*q.fr,tz=Math.cos(q.a)*q.fr;q.x+=(tx-q.x)*Math.min(1,dt*1.5);q.z+=(tz-q.z)*Math.min(1,dt*1.5);q.y+=(q.fy-q.y)*Math.min(1,dt*1.2);q.h=q.a+Math.PI/2;if(q.t<0){q.m='land';[q.tx,q.tz]=pigSpot();q.ty=0;}}
+  else if(q.m==='land'||q.m==='toR'){const dx=q.tx-q.x,dz=q.tz-q.z,dy=q.ty-q.y,d=Math.hypot(dx,dy,dz);if(d<.15){q.m=q.m==='toR'?'r':'g';q.y=q.ty;q.t=1;}else{const s=Math.min(d,6*dt);q.x+=dx/d*s;q.y+=dy/d*s;q.z+=dz/d*s;q.h=Math.atan2(dx,dz);}}
+  const air=q.m==='fly'||q.m==='land'||q.m==='toR',fl=air?Math.sin(t*22+i)*.9:.05,pk=q.m==='g'&&!q.w?Math.abs(Math.sin(t*8+i*1.7))*.5:0;
+  dummy.position.set(q.x,q.y,q.z);dummy.rotation.set(pk,q.h,0);dummy.scale.setScalar(1);dummy.updateMatrix();PIGB.setMatrixAt(i,dummy.matrix);
+  for(const [M_,s] of[[PIGL,1],[PIGR,-1]]){_m.makeRotationZ(s*fl);_m2.makeScale(s,1,1);_m.multiply(_m2);_m2.makeTranslation(0,.14,0);_m2.multiply(_m);M_.setMatrixAt(i,_m.multiplyMatrices(dummy.matrix,_m2));}});
+ if(flushed)flutter(room?0:.7);
+ PIGB.instanceMatrix.needsUpdate=PIGL.instanceMatrix.needsUpdate=PIGR.instanceMatrix.needsUpdate=true;
+ // the cat keeps its own schedule; the dog follows Otto
+ {let k=0;CAT.sched.forEach((s,i)=>{if(h>=s[0])k=i;});const [,sk,off]=CAT.sched[k],s=spots[sk];const tx=s.x+off,tz=s.z+(sk==='market'?.8:.4);
+  const mv=beastMove(CAT,tx,tz,dt,CAT.sp,true);}
+ {const ot=npcBy('otto');let tx,tz;if(ot.inRoom){const s=spots[ot.inRoom]||spots.farm;tx=s.x+.8;tz=s.z+.6;}else{const g=ot.g;tx=g.position.x-Math.sin(g.rotation.y)*1.3+Math.cos(g.rotation.y)*.6;tz=g.position.z-Math.cos(g.rotation.y)*1.3-Math.sin(g.rotation.y)*.6;}
+  if(Math.hypot(tx-dog.position.x,tz-dog.position.z)>40){dog.position.set(tx,0,tz);}
+  beastMove(DOG,tx,tz,dt,DOG.sp,!!ot.inRoom||nightish);if(play&&!room&&Math.random()<dt*.03)bark(outV(dog.position.x,dog.position.z,25)*.7);}
+}
+function lifeReset(){potReset();S.potSaved=false;lastH=S.h;}
+
 /* ---------- collision ---------- */
 function collide(p,r){
  for(const s of solids){
@@ -1299,7 +1639,7 @@ function env(h){
  hemi.color.copy(a.hs).lerp(b.hs,t);hemi.groundColor.copy(a.hg).lerp(b.hg,t);
  night=a.win+(b.win-a.win)*t;
  winA.emissiveIntensity=night;winB.emissiveIntensity=night*.7;lanternM.emissiveIntensity=night*1.3+.04;
- lamps.forEach(l=>l.intensity=night*1.7);clockM.emissiveIntensity=.08+night*.75;bellM.emissiveIntensity=night;
+clockM.emissiveIntensity=.08+night*.75;bellM.emissiveIntensity=night;
  starM.opacity=Math.max(0,night-.35)*1.5;
  const moon=h>=19.9||h<6,an=moon?.2+(h-19.9)/4.6*1.3:(h-6)/14*Math.PI;
  dir.set(Math.cos(an),Math.sin(an)*.85+.12,.45).normalize();
@@ -1373,9 +1713,9 @@ function begin(){
 
 /* ---------- loop / toll ---------- */
 let rec=[],ghostRec=[],gi=0,recT=0,tollT=0,lastHour=6,flash=0;
-function startToll(){S.h=24;S.phase='toll';tollT=0;$('prompt').hidden=true;if(D){$('dlg').hidden=true;D=null;}if(jOpen)toggleJ();for(let i=0;i<13;i++)bell(1.25,98,i*.7);}
+function startToll(){S.h=24;S.phase='toll';witness('toll');tollT=0;$('prompt').hidden=true;if(D){$('dlg').hidden=true;D=null;}if(jOpen)toggleJ();for(let i=0;i<13;i++)bell(1.25,98,i*.7);}
 function newLoop(){
- S.loop++;S.h=6;S.key=false;S.inv=[];S.heard=false;lastHour=6;ghostRec=rec;rec=[];gi=0;
+ S.loop++;S.h=6;S.key=false;S.inv=[];S.heard=false;lifeReset();lastHour=6;ghostRec=rec;rec=[];gi=0;
  NPC.forEach(n=>{n.talking=false;});placeAll();
 }
 
@@ -1408,19 +1748,21 @@ function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,pla
  NPC.forEach(n=>{
   const g=n.g,key=n.sched[slotOf(n)][1],rm=INT[key]&&INT[key].npc[n.id]?INT[key]:null,sp=spots[key];
   let mv=false;
-  if(n.snap){n.snap=false;n.stuck=0;if(rm){const q=rm.npc[n.id];n.inRoom=key;g.position.set(rm.ox+q[0],Y0,rm.oz+q[1]);g.rotation.y=q[2];}else{n.inRoom=null;g.position.set(sp.x+n.off[0],0,sp.z+n.off[1]);}}
+  if(n.snap){n.snap=false;n.stuck=0;n.rk=null;if(rm){const q=rm.npc[n.id];n.inRoom=key;g.position.set(rm.ox+q[0],Y0,rm.oz+q[1]);g.rotation.y=q[2];}else if(key[0]==='@'){n.inRoom=null;routeInit(n,key);const q=ROUTES[key].P[n.ri];g.position.set(q[0],0,q[1]);}else{n.inRoom=null;g.position.set(sp.x+n.off[0],0,sp.z+n.off[1]);}}
   const pIn=room?room.id:null,same=n.inRoom===pIn;
   if(n.talking){turn(g,Math.atan2(p.x-g.position.x,p.z-g.position.z),dt);}
   else if(S.phase==='play'&&!paused){
-   let tx,tz,arrive=null,face=null;
+   let tx,tz,arrive=null,face=null,rs=0,run=false;
    if(n.inRoom&&n.inRoom!==key){const r0=INT[n.inRoom];tx=r0.ox;tz=r0.oz+r0.d/2-.6;arrive=()=>{const s2=spots[r0.id];n.inRoom=null;g.position.set(s2.x,0,s2.z);};}
    else if(n.inRoom){const q=rm.npc[n.id];tx=rm.ox+q[0];tz=rm.oz+q[1];face=q[2];}
    else if(rm){tx=sp.x;tz=sp.z;arrive=()=>{n.inRoom=key;g.position.set(rm.ox,Y0,rm.oz+rm.d/2-.7);g.rotation.y=Math.PI;n.stuck=0;};}
-   else{tx=sp.x+n.off[0];tz=sp.z+n.off[1];}
+   else if(key[0]==='@'){const R_=ROUTES[key];if(n.rk!==key)routeInit(n,key);const q=R_.P[n.ri];tx=q[0];tz=q[1];rs=R_.speed;run=!!R_.run;if(!n.rdone)arrive=()=>{if(R_.reach)R_.reach(q,n);n.ri++;if(n.ri>=R_.P.length){if(R_.loop)n.ri=0;else{n.ri=R_.P.length-1;n.rdone=true;}}};}
+   else{tx=sp.x+n.off[0];tz=sp.z+n.off[1];if(sp.face!=null)face=sp.face;}
+   n.run=run;
    let dx=tx-g.position.x,dz=tz-g.position.z;const d=Math.hypot(dx,dz);
    if(d>(arrive?.6:.35)){dx/=d;dz/=d;const x=g.position.x,z=g.position.z;
     if(!n.inRoom){const pr=-(x*dx+z*dz);if(pr>0&&pr<d&&Math.hypot(x+dx*pr,z+dz*pr)<6){const cd=Math.hypot(x,z)||1,nx=x/cd,nz=z/cd;let tx2=-nz,tz2=nx;if(tx2*dx+tz2*dz<0){tx2=-tx2;tz2=-tz2;}const push=Math.max(0,7-cd)*.4;dx=tx2+nx*push;dz=tz2+nz*push;const l2=Math.hypot(dx,dz);dx/=l2;dz/=l2;}}
-    const s=Math.min(d,(n.inRoom?1.3:2.7)*dt),ox=g.position.x,oz=g.position.z;g.position.x+=dx*s;g.position.z+=dz*s;
+    const s=Math.min(d,(n.inRoom?1.3:rs||2.7)*dt),ox=g.position.x,oz=g.position.z;g.position.x+=dx*s;g.position.z+=dz*s;
     if(n.inRoom)collideRoom(g.position,.3,INT[n.inRoom]);else collide(g.position,.4);
     // stuck on furniture: slide sideways, and after a while just get there
     if(Math.hypot(g.position.x-ox,g.position.z-oz)<s*.3){n.stuck=(n.stuck||0)+dt;g.position.x+=-dz*s*.8;g.position.z+=dx*s*.8;if(n.stuck>(same?6:1.5)){g.position.x=tx;g.position.z=tz;n.stuck=0;}}else n.stuck=Math.max(0,(n.stuck||0)-dt);
@@ -1429,7 +1771,7 @@ function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,pla
    else{const dp=Math.hypot(p.x-g.position.x,p.z-g.position.z);turn(g,same&&dp<4?Math.atan2(p.x-g.position.x,p.z-g.position.z):face!=null?face:Math.atan2(-g.position.x,-g.position.z),dt*.4);}
   }
   g.visible=n.inRoom===(room?room.id:null)||S.phase==='title';
-  animate(g,mv,dt,.8);
+  animate(g,mv,dt,n.run&&mv?1.7:.8);npcAct(n,mv,dt);
   lookAt(g,p.x,p.z,n.talking||(same&&Math.hypot(p.x-g.position.x,p.z-g.position.z)<5),dt);
  });
  {const tg=D&&D.npc?D.npc.g.position:(near&&near.g?near.g.position:near);lookAt(player,tg?tg.x:0,tg?tg.z:0,!!tg,dt);}
@@ -1466,7 +1808,7 @@ function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,pla
  if(S.phase==='reset')flash=cardOpen?1:0;
  postM.uniforms.flash.value=Math.min(1,flash);
  skyG.position.copy(cam.position);
- env(S.phase==='title'?6.5:S.h);updInterior(dt,t);updItems();updOverhear(dt);updHands(dt,t,moving);updAmb(dt);
+ env(S.phase==='title'?6.5:S.h);updInterior(dt,t);updItems();updOverhear(dt);updHands(dt,t,moving);updAmb(dt);updLife(dt,t);
  // motes
  for(let i=0;i<NF;i++){const b=fBase[i];fPos[i*3]=b[0]+Math.sin(t*.3+b[3])*1.2;fPos[i*3+1]=b[1]+Math.sin(t*.9+b[3]*2)*.35;fPos[i*3+2]=b[2]+Math.cos(t*.25+b[3])*1.2;}
  fGeo.attributes.position.needsUpdate=true;
@@ -1501,11 +1843,11 @@ function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,pla
 let last=performance.now();
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;update(dt,now/1000);render();}
 function start(d){
- if(d&&d.loop){S.loop=d.loop;S.h=Math.min(23.9,d.h||6);S.seen=d.seen||{};S.clues=d.clues||[];lastHour=Math.floor(S.h);}
+ if(d&&d.loop){S.loop=d.loop;S.h=Math.min(23.9,d.h||6);S.seen=d.seen||{};S.clues=d.clues||[];S.events=d.events||[];lastHour=Math.floor(S.h);}
  placeAll();$('load').hidden=true;$('title').hidden=false;
  requestAnimationFrame(frame);
 }
-window.claude?.hot?.snapshot?.(()=>({loop:S.loop,h:S.h,seen:S.seen,clues:S.clues}));
+window.claude?.hot?.snapshot?.(()=>({loop:S.loop,h:S.h,seen:S.seen,clues:S.clues,events:S.events}));
 const boot=d=>loadPeople().then(()=>{buildPeople();start(d);}).catch(e=>{console.error(e);$('load').textContent='The villagers could not be loaded. Try reloading the page.';});
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
