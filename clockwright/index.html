@@ -41,6 +41,9 @@ kbd{font:13px Alegreya,serif;opacity:.7;margin-left:6px}
 .lab{position:fixed;left:0;top:0;transform:translate(-50%,-100%);font:400 16px 'IM Fell English',Georgia,serif;text-shadow:0 1px 2px #000,0 0 8px #000;pointer-events:none;white-space:nowrap}
 #toast{position:fixed;top:88px;left:50%;transform:translateX(-50%);background:var(--panel);border:2px solid var(--hot);border-radius:8px;padding:8px 16px;opacity:0;transition:opacity .4s;pointer-events:none;width:max-content;max-width:calc(100% - 32px);text-align:center}
 #toast.on{opacity:1}
+#ovh{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(560px,calc(100% - 32px));text-align:center;font-style:italic;font-size:17px;color:#e8e0cc;text-shadow:0 1px 3px #000,0 0 10px #000;pointer-events:none}
+#ovh b{font:400 18px 'IM Fell English',Georgia,serif;color:#a6e6d2;font-style:normal;margin-right:6px}
+#ovh::before{content:'(overheard) ';opacity:.55;font-size:13px}
 #journal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(3,8,9,.62);padding:16px}
 #jbox{width:min(780px,100%);max-height:100%;overflow:auto;background:#0d1c1b;border:2px solid var(--line);border-radius:12px;padding:18px 22px 22px}
 #jbox header{display:flex;justify-content:space-between;align-items:center;gap:12px}
@@ -90,6 +93,7 @@ kbd{font:13px Alegreya,serif;opacity:.7;margin-left:6px}
   <button id="act" type="button" aria-label="Talk or examine">E</button>
 </div>
 <div id="labs"></div>
+<div id="ovh" hidden></div>
 <div id="fade"></div>
 <div id="toast"></div>
 
@@ -101,6 +105,9 @@ kbd{font:13px Alegreya,serif;opacity:.7;margin-left:6px}
     <p class="n">Talk to someone and you learn where they are at that hour. The journal survives every loop.</p>
     <div id="jRows"></div>
     <div class="ticks"><span>6:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+    <h3>Pockets</h3>
+    <p class="n">Objects don't survive midnight. Memories do.</p>
+    <div id="jInv"></div>
     <h3>Clues and memories</h3>
     <p class="n">Memories carry over and open new conversations.</p>
     <div id="jClues"></div>
@@ -156,6 +163,7 @@ function resize(){const iw=innerWidth,ih=innerHeight,s=Math.min(1,RES/Math.max(1
 addEventListener('resize',resize);resize();
 function render(){
  R.setRenderTarget(rtS);R.render(scene,cam);
+ if(handR.position.y>-.5){R.autoClear=false;R.clearDepth();R.render(hScene,hCam);R.autoClear=true;}
  postM.uniforms.tS.value=rtS.texture;postM.uniforms.tP.value=hist[0].texture;quad.material=postM;R.setRenderTarget(hist[1]);R.render(pscene,pcam);
  copyM.uniforms.t.value=hist[1].texture;quad.material=copyM;R.setRenderTarget(null);R.render(pscene,pcam);
  hist.reverse();
@@ -744,7 +752,7 @@ const playerLook={id:'player',pose:'player',eyes:'#3a6a4a',hair:'#7a3c1c',hairVo
 let player=null,ghost=null;
 const NPC=[
  {id:'mira',name:'Mira',role:'Baker',look:{id:'mira',pose:'mira',mood:'warm',eyes:'#3a2214',hair:'#1e140e',kerchief:'#efe6d4',bun:1,shirt:'#b85a4c',dress:'#7a3a36',apron:'#efe6d4',pants:'#7a3a36',boots:'#4a2e1e'},sched:[[6,'bakery'],[11,'market'],[15,'bakery'],[20,'mirahome']],off:[.6,0]},
- {id:'tobias',name:'Old Tobias',role:'Bellringer',look:{id:'tobias',pose:'tobias',mood:'tired',eyes:'#4a6a7a',hair:'#e4e2da',shirt:'#c8c0b0',vest:'#3e4a56',pants:'#4a4038',boots:'#2a2018',cane:1},sched:[[6,'bench'],[12,'tavern'],[17,'bench']],off:[-1,.4]},
+ {id:'tobias',name:'Old Tobias',role:'Bellringer',look:{id:'tobias',pose:'tobias',mood:'tired',eyes:'#4a6a7a',hair:'#e4e2da',shirt:'#c8c0b0',vest:'#3e4a56',pants:'#4a4038',boots:'#2a2018',cane:1},sched:[[6,'bench'],[12,'tavern'],[15,'bench'],[18,'tavern'],[21,'bench']],off:[-1,.4]},
  {id:'hensley',name:'Mayor Hensley',role:'Mayor',look:{id:'hensley',pose:'hensley',mood:'smug',eyes:'#3a3a5a',hair:'#3e3838',shirt:'#24243a',coat:1,cravat:1,pants:'#1e1e26',boots:'#121214',hat:'top'},sched:[[6,'henhome'],[10,'hall'],[18,'tavern'],[22,'henhome']],off:[1,-.5]},
  {id:'wren',name:'Wren',role:'Village child',look:{id:'wren',pose:'wren',mood:'sly',eyes:'#4a3020',hair:'#3a2214',pigtails:1,shirt:'#d8b040',pinafore:'#4a6a8a',pants:'#5a5a6a',boots:'#5a3a22'},sched:[[6,'wrenhome'],[7,'well'],[12,'orchard'],[19,'towerside'],[23,'wrenhome']],off:[0,.6]},
 ];
@@ -757,12 +765,17 @@ function buildPeople(){
 
 
 /* ---------- game state ---------- */
-const S={loop:1,h:6,seen:{},clues:[],key:false,phase:'title'};
+const S={loop:1,h:6,seen:{},clues:[],key:false,inv:[],heard:false,phase:'title'};
 const CLUES={
  aldous:{t:'Aldous vanished',d:'Master Aldous disappeared the same night the tower clock stopped at 11:59. (Mira, at the market)'},
  key:{t:'The tower key',d:'Mayor Hensley carries the only key to the tower. (Tobias, at the tavern)'},
  steps:{t:'Footsteps at eleven',d:'Every night at 23:00 someone climbs the tower stairs, but nobody is ever seen. (Wren, below the tower)'},
  thirteen:{t:'The thirteenth toll',d:'The bell rings thirteen times at midnight. It should ring twelve. (Tobias, evening bench)',mem:1},
+ hook:{t:'The key on the hook',d:'In the evening, while he drinks at the Brass Owl, Hensley leaves the tower key on a hook by his fireplace. (overheard at the tavern)'},
+ diary:{t:"Aldous's diary",d:'The mechanism must be wound backwards every night at eleven, or the day will not hold. If Aldous cannot, his apprentice must. (workshop attic)',mem:1},
+ plans:{t:'Two cranks',d:'The great clock has a FORWARD crank and a BACK crank, the second added by Aldous. (town hall records room)'},
+ room:{t:'The empty room',d:'Aldous rented a room at the Brass Owl the night he vanished, and never slept in it. (tavern, upstairs)'},
+ letter:{t:'"Do not give it back to me"',d:'Aldous told the Mayor to keep the key from him, and give it to his apprentice instead. (Mayor\'s bedroom)'},
  face:{t:'The figure in the tower',d:'Someone winds the great clock backwards. They have your face.',mem:1},
 };
 const slotOf=(n,h=S.h)=>{let i=0;n.sched.forEach((s,k)=>{if(h>=s[0])i=k;});return i;};
@@ -794,6 +807,7 @@ function toggleJ(){if(S.phase==='title')return;jOpen=!jOpen;$('journal').hidden=
 function renderJ(){
  $('jLoop').textContent=`Loop ${S.loop}. ${S.clues.length} of ${Object.keys(CLUES).length} clues found.`;
  $('jRows').innerHTML=NPC.map(n=>{const k=S.seen[n.id]||[],met=k.length>0;const segs=n.sched.map((s,i)=>{const e=n.sched[i+1]?n.sched[i+1][0]:24,kn=k.includes(i),lb=spots[s[1]].label;return `<div class="seg ${kn?'k':'u'}" style="width:${(e-s[0])/18*100}%"${kn?` title="${lb}, ${s[0]}:00 to ${e}:00"`:''}>${kn?lb:'?'}</div>`;}).join('');return `<div class="row"><div><b>${met?n.name:'Unknown'}</b><small>${met?n.role:'Not met yet'}</small></div><div class="bar">${segs}</div></div>`;}).join('');
+ $('jInv').innerHTML=S.inv.length?S.inv.map(id=>`<div class="clue"><b>${ITEMS[id].t}</b><p>${ITEMS[id].d}</p></div>`).join(''):'<p class="n">Empty.</p>';
  $('jClues').innerHTML=S.clues.length?S.clues.map(id=>{const c=CLUES[id];return `<div class="clue${c.mem?' m':''}"><b>${c.t}</b>${c.mem?'<em>Memory</em>':''}<p>${c.d}</p></div>`;}).join(''):'<p class="n">Nothing yet. Talk to people, and try again at different hours.</p>';
 }
 const tk=$('ticks');for(let i=0;i<12;i++){const a=i/12*Math.PI*2,l=i%3?3:6;tk.insertAdjacentHTML('beforeend',`<line x1="${32+Math.sin(a)*(25-l)}" y1="${32-Math.cos(a)*(25-l)}" x2="${32+Math.sin(a)*25}" y2="${32-Math.cos(a)*25}" stroke="#5a4020" stroke-width="${i%3?1.5:2.5}"/>`);}
@@ -816,7 +830,8 @@ function lines(n){
  if(n.id==='hensley'){
   if(sp==='hall'){
    if(S.key)return{p:["{worried}You have the key. Do what Aldous asked of you. And be careful, apprentice."]};
-   if(m('thirteen'))return{p:["{surprise}Thirteen tolls? Tobias told you that?","{worried}...","{sad}Aldous gave me this key the night he left. He said: 'When the bell rings wrong, give it to my apprentice.'","{tired}I thought he was raving. Here. Take it."],act:()=>{S.key=true;toast('Received: tower key. It will not survive midnight.');chime();}};
+   if(has('note'))return{p:["{surprise}Where did you get that note? That's Aldous's hand...","{sad}'Count the bells.' He said those exact words to me, the night he left. 'When the bell rings wrong, give the key to my apprentice.'","{tired}Well. Here. Take it, before I change my mind."],act:()=>take('key')};
+   if(m('thirteen'))return{p:["{surprise}Thirteen tolls? Tobias told you that?","{worried}...","{sad}Aldous gave me this key the night he left. He said: 'When the bell rings wrong, give it to my apprentice.'","{tired}I thought he was raving. Here. Take it."],act:()=>take('key')};
    return{p:["{stern}The tower is closed, apprentice. By order of the Mayor.","{smug}That's me. I'm the Mayor."]};
   }
   if(sp==='tavern')return{p:["{laugh}A toast! To another perfectly ordinary day in Hollowmere!",m('thirteen')&&!S.key?"{surprise}...Did you say something about the bell? Come and see me at the town hall. Tomorrow. Er... today.":"{happy}Same as yesterday. Same as tomorrow. Ha!"]};
@@ -930,19 +945,58 @@ function mkRoom(id,o){
  for(const sx of[-1,1])box(.2,h,.2,beamM,sx*(w/2-.08),h/2,0,g);
  for(let x=-w/2+1.1;x<w/2-.5;x+=1.25)box(.18,.2,d,beamM,x,h-.1,0,g);box(w,.3,.28,darkBeamM,0,h-.15,0,g);
  // the door you came in through
- for(const s of[-1,1])box(.2,2.4,.16,darkBeamM,s*.72,1.2,d/2-.06,g);box(1.64,.22,.16,darkBeamM,0,2.4,d/2-.06,g);
- const dr=new T.Mesh(new T.PlaneGeometry(1.24,2.3),plankM);dr.position.set(0,1.15,d/2-.04);dr.rotation.y=Math.PI;g.add(dr);
+ if(!o.upper)for(const s of[-1,1])box(.2,2.4,.16,darkBeamM,s*.72,1.2,d/2-.06,g);box(1.64,.22,.16,darkBeamM,0,2.4,d/2-.06,g);
+ if(!o.upper){const dr=new T.Mesh(new T.PlaneGeometry(1.24,2.3),plankM);dr.position.set(0,1.15,d/2-.04);dr.rotation.y=Math.PI;g.add(dr);}
  // windows: emissive panes that carry the light of the hour
  for(const [side,pos] of (o.wins||[])){const ry={B:0,F:Math.PI,L:Math.PI/2,R:-Math.PI/2}[side],x=side==='L'?-w/2+.02:side==='R'?w/2-.02:pos,z=side==='B'?-d/2+.02:side==='F'?d/2-.02:pos;
   const p=pc(r,x,z,ry,1.75);const pane=new T.Mesh(new T.PlaneGeometry(.86,1.06),inWinM);pane.position.z=.005;p.add(pane);for(const s of[-1,1])box(.1,1.3,.12,beamM,s*.5,0,.04,p);for(const s of[-1,1])box(1.1,.1,.12,beamM,0,s*.62,.04,p);box(.05,1.06,.05,darkBeamM,0,0,.03,p);box(.86,.05,.05,darkBeamM,0,.1,.03,p);box(1.2,.07,.24,woodLM,0,-.66,.1,p);
   if(!r.win){r.g.updateMatrixWorld(true);p.updateMatrixWorld(true);r.win=new T.Vector3(0,0,.9).applyMatrix4(p.matrixWorld);}}
- r.things=[{x:ox,z:oz+d/2-.7,r:1.6,label:'outside',verb:'Go',use:leaveRoom,room:id}];
+ r.things=o.upper?[]:[{x:ox,z:oz+d/2-.7,r:1.6,label:'outside',verb:'Go',use:leaveRoom,room:id}];
+ if(o.upper)stairwell(r,o.upper,o.stair[0],o.stair[1]);
  o.build(r);
  bake(g);g.traverse(c=>{if(c.isMesh&&!(c.material&&c.material.transparent)){c.castShadow=true;c.receiveShadow=true;}});g.visible=false;
  if(!r.win)r.win=new T.Vector3(ox,Y0+1.8,oz);
  r.things.forEach(t=>things.push(t));
  return r;}
-const rt=(r,x,z,rad,label,lines,verb)=>r.things.push({x:r.ox+x,z:r.oz+z,r:rad,label,verb,use:()=>say(label.replace(/^the /,'').replace(/^./,c=>c.toUpperCase()),lines),room:r.id});
+const rt=(r,x,z,rad,label,lines,verb,clue)=>r.things.push({x:r.ox+x,z:r.oz+z,r:rad,label,verb,use:()=>say(label.replace(/^the /,'').replace(/^./,c=>c.toUpperCase()),lines,clue?()=>addClue(clue):undefined),room:r.id});
+
+/* objects you can pick up: they live in your pockets until midnight */
+const ITEMS={
+ lantern:{t:'Lantern',d:'An oil lantern from the workshop. It lights the way after dark.'},
+ note:{t:"Aldous's note",d:'"If you are reading this, it has already happened. Count the bells, apprentice." Someone who knew his hand would recognise it.'},
+ key:{t:'Tower key',d:'Heavy brass, still warm. It opens the clock tower.'},
+};
+const ITEMOBJ=[];
+const has=id=>(S.inv||[]).includes(id);
+function take(id){if(has(id))return;(S.inv||(S.inv=[])).push(id);if(id==='key')S.key=true;toast('Taken: '+ITEMS[id].t+'. It will not survive midnight.');chime();}
+function lanternMesh(glassM){const g=new T.Group();const fr=L({color:'#2a2218'});box(.2,.03,.2,fr,0,0,0,g);box(.16,.22,.16,glassM,0,.13,0,g);for(const sx of[-1,1])for(const sz of[-1,1])box(.025,.24,.025,fr,sx*.085,.13,sz*.085,g);const cap=new T.Mesh(new T.ConeGeometry(.14,.1,4),fr);cap.position.y=.29;cap.rotation.y=.785;g.add(cap);const ring=new T.Mesh(new T.TorusGeometry(.05,.008,5,12),fr);ring.position.y=.37;g.add(ring);return g;}
+const lampGlassM=L({color:'#ffd890',emissive:'#e88a30',emissiveIntensity:.9,transparent:true,opacity:.92});
+// an object in a room that can be taken; vis() says when it is there
+function item(r,id,obj,x,z,rad,label,lines,opt){opt=opt||{};keep(obj);ITEMOBJ.push({id,obj,vis:opt.vis||(()=>!has(id))});
+ const cap=label.replace(/^the /,'').replace(/^./,c=>c.toUpperCase());
+ r.things.push({x:r.ox+x,z:r.oz+z,r:rad,get label(){return opt.label?opt.label():label;},room:r.id,hide:()=>has(id),get verb(){return opt.verb?opt.verb():'Take';},use:()=>{const why=opt.check&&opt.check();if(why)return say(cap,why);say(cap,lines,()=>take(id));}});}
+function updItems(){ITEMOBJ.forEach(o=>o.obj.visible=o.vis());}
+
+/* stairs along the front wall, from x0 (bottom) to x1 (top), leading to the room upstairs */
+function stairs(r,x0,x1,up){const {d,h}=r,zc=d/2-.5,n=Math.ceil(h/.2),L0=Math.abs(x1-x0),sg=Math.sign(x1-x0),st=L0/n;
+ const sm=L({map:rep(plankT,1,1),color:'#8a6a52'});
+ for(let i=0;i<n;i++){const x=x0+sg*(i+.5)*st,y=(i+1)*h/n;box(st+.01,y,.95,sm,x,y/2,zc,r.g);box(st+.04,.04,1,woodLM,x+sg*.02,y,zc,r.g);}
+ // banister on the open side
+ for(let i=0;i<=n;i+=3){const x=x0+sg*Math.min(i+.5,n-.5)*st,y=Math.min(i+1,n)*h/n;box(.06,.9,.06,woodDM,x,y+.45,zc-.47,r.g);}
+ const rl=new T.Mesh(new T.BoxGeometry(Math.hypot(L0,h),.07,.07),woodLM);rl.position.set((x0+x1)/2,h/2+.95,zc-.47);rl.rotation.z=sg*Math.atan2(h,L0);r.g.add(rl);
+ const hole=new T.Mesh(new T.PlaneGeometry(L0*.55,.98),L({color:'#0a0806'}));hole.rotation.x=Math.PI/2;hole.position.set(x1-sg*L0*.275,h-.015,zc);r.g.add(hole);
+ sol(r,(x0+x1)/2,zc,0,L0/2,.5);
+ r.things.push({x:r.ox+x0+sg*.4,z:r.oz+zc-1.15,r:1.5,label:'upstairs',verb:'Go',room:r.id,use:()=>goRoom(up,x1-sg*.7,zc-1.35,0)});}
+function stairwell(r,low,x0,x1){const {d}=r,zc=d/2-.5,L0=Math.abs(x1-x0),sg=Math.sign(x1-x0),xm=(x0+x1)/2;
+ const hole=new T.Mesh(new T.PlaneGeometry(L0,.95),L({color:'#070504'}));hole.rotation.x=-Math.PI/2;hole.position.set(xm,.008,zc);r.g.add(hole);
+ box(.3,.04,.95,woodLM,x1-sg*.15,.02,zc,r.g);
+ for(let k=0;k<=Math.floor(L0/.5);k++)box(.05,.9,.05,woodDM,x0+sg*k*.5,.45,zc-.5,r.g);box(L0,.07,.08,woodLM,xm,.92,zc-.5,r.g);
+ box(.05,.9,.05,woodDM,x0,.45,zc-.02,r.g);box(.07,.07,.95,woodLM,x0,.92,zc,r.g);
+ sol(r,xm,zc,0,L0/2,.5);
+ r.things.push({x:r.ox+x1-sg*.5,z:r.oz+zc-.95,r:1.4,label:'downstairs',verb:'Go',room:r.id,use:()=>goRoom(low,x0,zc-1.35,0)});}
+function goRoom(id,x,z,y){fadeTo(()=>{room=INT[id];showRoom(room);player.position.set(room.ox+x,Y0,room.oz+z);yaw=camYaw=y;pitch=camPitch=0;});}
+const starsT=mk(64,48,g=>{g.fillStyle='#16203a';g.fillRect(0,0,64,48);for(let i=0;i<60;i++){g.fillStyle=rnd()<.2?'#ffe8a0':'#c8d4f0';g.fillRect(rnd()*64|0,rnd()*48|0,1,1);}g.strokeStyle='rgba(220,200,140,.7)';g.beginPath();g.arc(32,24,18,0,7);g.stroke();g.beginPath();g.moveTo(10,30);g.lineTo(22,18);g.lineTo(34,22);g.lineTo(46,10);g.stroke();for(let i=0;i<13;i++){const a=i/13*6.283;g.fillStyle='#ffd070';g.fillRect(32+Math.sin(a)*18-1,24-Math.cos(a)*18-1,2,2);}});
+const plansT=mk(64,64,g=>{g.fillStyle='#244a7a';g.fillRect(0,0,64,64);g.strokeStyle='#cfe0f4';g.lineWidth=1;g.strokeRect(22,14,20,46);g.beginPath();g.moveTo(20,14);g.lineTo(32,3);g.lineTo(44,14);g.stroke();g.beginPath();g.arc(32,24,6,0,7);g.stroke();for(let y=30;y<58;y+=4){g.beginPath();g.moveTo(24,y);g.lineTo(40,y+2);g.stroke();}g.fillStyle='#e04040';g.fillRect(44,22,10,2);g.beginPath();g.arc(50,26,3,0,7);g.strokeStyle='#e04040';g.stroke();g.fillStyle='#cfe0f4';g.fillRect(4,4,12,1);g.fillRect(4,7,8,1);});
 
 /* the rooms */
 mkRoom('workshop',{w:9,d:7,h:3.6,wall:'#dccfb6',wins:[['L',-1],['R',-.5],['B',2.8]],spawn:[2.9,1.2,Math.PI/2],
@@ -957,13 +1011,14 @@ mkRoom('workshop',{w:9,d:7,h:3.6,wall:'#dccfb6',wins:[['L',-1],['R',-.5],['B',2.
    const g1=gear(p,.0,1.25,-.25,.22,14),g2=gear(p,.33,1.25,-.25,.13,9);keep(g1);keep(g2);ANIM.push({r,f:(dt,t)=>{top.rotation.y=-t*.15;g1.rotation.z=t*.6;g2.rotation.z=-t*.6*14/9;}});solc(r,-2.1,.6,.7);}
   shelf(r,-w/2+.22,-.9,Math.PI/2,1.8,2.2,'jars');shelf(r,-w/2+.22,1.4,Math.PI/2,1.4,1.9,'books');
   bed(r,w/2-.65,1.7,-Math.PI/2,.95,1.95,'#5a6a7a');crate(r,w/2-.4,.35,0,.5);
-  table(r,w/2-.7,-1.5,-Math.PI/2,1.2,.7,.76);candle(r,w/2-.7,.78,-1.2);{const n=new T.Mesh(new T.PlaneGeometry(.22,.3),clothW);n.rotation.x=-Math.PI/2;n.rotation.z=.3;n.position.set(w/2-.75,.8,-1.6);r.g.add(n);}chair(r,w/2-1.35,-1.5,Math.PI/2);
+  table(r,w/2-.7,-1.5,-Math.PI/2,1.2,.7,.76);candle(r,w/2-.7,.78,-1.2);{const n=new T.Mesh(new T.PlaneGeometry(.22,.3),clothW);n.rotation.x=-Math.PI/2;n.rotation.z=.3;n.position.set(w/2-.75,.8,-1.6);r.g.add(n);item(r,'note',n,w/2-.7,-1.55,1.5,'the note',["A note in your master's hand:","\"If you are reading this, it has already happened. Count the bells, apprentice.\"","You fold it into your pocket."]);}
+  {const ln=lanternMesh(lampGlassM);ln.position.set(w/2-.4,.5,.35);r.g.add(ln);item(r,'lantern',ln,w/2-.4,.35,1.4,'the lantern',["An oil lantern, trimmed and full. Aldous always kept one ready by the door."]);}
+  stairs(r,-1.6,-4.3,'workshop_up');chair(r,w/2-1.35,-1.5,Math.PI/2);
   // grandfather clock and iron stove
   {const p=pc(r,-w/2+.45,-d/2+.45,.78);box(.5,2.1,.36,woodDM,0,1.05,0,p);const c=wallClock(r,0,0,0,0,.17,1);p.add(c);c.position.set(0,1.75,.19);}
   {const p=pc(r,w/2-.6,-d/2+.6,-.78);box(.7,.8,.6,ironM,0,.45,0,p);cyl(.08,.08,r.h-.85,8,ironM,0,.85+(r.h-.85)/2,-.1,p);box(.36,.28,.02,fireM1,0,.42,.31,p).userData.keep=true;r.hearth=new T.Vector3(r.ox+w/2-.9,Y0+.6,r.oz-d/2+.95);sol(r,w/2-.6,-d/2+.6,-.78,.4,.35);}
   rug(r,0,.6,0,3,2,'#8a4a3a');hanging(r,-.6,-1.2,'lantern');hanging(r,1.5,1,'lantern');stool(r,-.6,-d/2+1.35);
   rt(r,0,-d/2+.6,2.2,'the clocks',["Dozens of clocks tick on the walls. Every one of them shows a different time.","One of them runs backwards. Another hasn't moved at all."]);
-  rt(r,w/2-.7,-1.55,1.5,'the note',["A note in your master's hand:","\"If you are reading this, it has already happened. Count the bells, apprentice.\""]);
   rt(r,-2.1,.6,1.8,'the brass model',["A brass model of Hollowmere, slowly turning.","The tiny tower has a tiny clock. Its hands run backwards."]);}});
 
 mkRoom('bakery',{w:7,d:6,h:3.2,stone:1,wall:'#f2e2c8',wains:false,wins:[['R',-1],['L',1.2]],npc:{mira:[1.3,-1.25,0]},
@@ -986,20 +1041,20 @@ mkRoom('hall',{w:10,d:8,h:4.4,stone:1,wall:'#e8e0d0',wins:[['L',-1.5],['L',1.5],
   table(r,0,.9,0,1.5,4.2,.8);for(let i=0;i<3;i++)for(const s of[-1,1]){chair(r,s*1.05,-.3+i*1.2,s*Math.PI/2*-1);candle(r,s*.4,.82,-.3+i*1.2);}chair(r,0,3.3,Math.PI);
   for(const [x,z,ry] of[[-w/2+.04,-2.5,Math.PI/2],[-w/2+.04,0,Math.PI/2],[w/2-.04,-2.5,-Math.PI/2],[w/2-.04,0,-Math.PI/2]]){const b=new T.Mesh(new T.PlaneGeometry(.8,1.8),L({map:bannerT,color:'#b03030',transparent:false,alphaTest:.5,side:T.DoubleSide}));b.position.set(x,2.9,z);b.rotation.y=ry;r.g.add(b);}
   paint(r,-2.4,2.5,-d/2+.04,0,.9,1.2,PAINT.portrait);paint(r,2.4,2.5,-d/2+.04,0,.9,1.2,PAINT.mayor);paint(r,w/2-.04,2.2,2.2,-Math.PI/2,1.8,1.35,PAINT.map);
-  hanging(r,0,.3,'chand');hanging(r,0,2.4,'chand');fireplace(r,-w/2+.35,2.3,Math.PI/2,true);
+  hanging(r,0,.3,'chand');hanging(r,0,2.2,'chand');fireplace(r,-w/2+.35,2.3,Math.PI/2,true);stairs(r,1.6,4.7,'hall_up');
   {const p=pc(r,w/2-.35,-.4,-Math.PI/2);box(1.2,1.9,.5,woodDM,0,.95,0,p);box(.5,1.6,.02,L({map:plankT,color:'#c8a080'}),-.28,.95,.26,p);box(.5,1.6,.02,L({map:plankT,color:'#c8a080'}),.28,.95,.26,p);box(.12,.14,.06,brassM,0,1,.28,p);sol(r,w/2-.35,-.4,-Math.PI/2,.6,.28);}
   rt(r,w/2-.4,2.2,2,'the map',["A map of Hollowmere. Someone circled the tower in red ink.","Thirteen times."]);
   rt(r,-2.4,-d/2+.5,1.6,'the portrait',["Master Aldous, the clockwright. The painter gave him a pocket watch.","The watch has no hands."]);
   rt(r,w/2-.5,-.4,1.4,'the cabinet',["Locked. Through the keyhole: rows of identical speeches, all dated today."]);}});
 
-mkRoom('tavern',{w:9,d:7,h:3.4,wall:'#dcc6a2',wins:[['L',-1.3],['L',1.6],['B',-2.6]],npc:{tobias:[-2.15,-1.5,.5],hensley:[1.85,.9,-Math.PI/2]},
+mkRoom('tavern',{w:9,d:7,h:3.4,wall:'#dcc6a2',wins:[['L',-1.3],['L',1.6],['B',-2.6]],npc:{tobias:[-2.15,-1.5,1.38],hensley:[-1.1,-1.3,-1.76]},
  build:r=>{const {w,d}=r;
   counter(r,2.75,-.3,-Math.PI/2,4.2);for(let i=0;i<4;i++)stool(r,1.95,-1.9+i*1.05,.7);for(let i=0;i<5;i++)mug(r,2.75,1.07,-1.9+i*.8+rnd()*.2);
   for(let i=0;i<4;i++)keg(r,w/2-.45,-1.9+i*.95,.75,true);shelf(r,w/2-.2,-d/2+.6,-Math.PI/2,1.4,2.2,'jars');
   for(const [x,z] of[[-2.15,-.8],[-.1,.7],[-2.5,1.9]]){table(r,x,z,0,1.05,0,.76,true);for(let k=0;k<3;k++){const a=k/3*6.283+rnd();chair(r,x+Math.sin(a)*.85,z+Math.cos(a)*.85,a+Math.PI);}mug(r,x+.15,.79,z);mug(r,x-.2,.79,z+.1);candle(r,x,.79,z-.15);}
   fireplace(r,-1.6,-d/2+.35,0);
   {const p=pc(r,-w/2+.04,-.2+2.4,Math.PI/2,1.75);cyl(.28,.28,.04,16,L({color:'#2a3a2a'}),0,0,0,p).rotation.x=Math.PI/2;const f=new T.Mesh(new T.CircleGeometry(.24,16),L({map:faceT,color:'#f0e0c0'}));f.position.z=.025;p.add(f);for(let i=0;i<3;i++)box(.012,.012,.14,ironM,(i-1)*.02,.2,.08,p);}
-  for(let i=0;i<6;i++)box(.9,.2,.3+i*.0,woodDM,w/2-1.4,.1+i*.2,d/2-.55-i*.0,r.g).position.x=w/2-1.4-i*.0;
+  stairs(r,1.4,4.3,'tavern_up');
   hanging(r,-1.2,-.2,'lantern');hanging(r,1.2,-1.4,'lantern');hanging(r,-1.6,2,'lantern');paint(r,0,2.3,-d/2+.04,0,1.1,.82,PAINT.sea);
   rt(r,-w/2+.3,2.2,1.6,'the dartboard',["Every dart sits exactly on the stroke of 11:59."]);
   rt(r,w/2-.6,-.4,1.8,'the kegs',["The barrels are chalked with dates. All of them say today."]);}});
@@ -1017,7 +1072,9 @@ mkRoom('henhome',{w:8,d:7,h:3.4,wall:'#e6dcd4',wins:[['L',-1],['R',1],['B',2.5]]
   shelf(r,-w/2+.22,-1,Math.PI/2,1.7,2.4,'books');shelf(r,-w/2+.22,1.1,Math.PI/2,1.7,2.4,'books');
   {const p=pc(r,w/2-.4,-d/2+.4,-.78);box(.55,2.2,.38,woodDM,0,1.1,0,p);}{const c=wallClock(r,w/2-.57,1.85,-d/2+.57,-.78,.18,0);}
   table(r,w/2-.75,.9,-Math.PI/2,1.4,.75);chair(r,w/2-1.4,.9,Math.PI/2);candle(r,w/2-.7,.8,.5);for(let i=0;i<4;i++){const s=new T.Mesh(new T.PlaneGeometry(.21,.29),clothW);s.rotation.set(-Math.PI/2,0,rnd());s.position.set(w/2-.8+(rnd()-.5)*.3,.8+i*.003,1+(rnd()-.5)*.3);r.g.add(s);}
-  {const p=pc(r,0,d/2-.45,Math.PI);box(1.6,.85,.45,woodDM,0,.42,0,p);cyl(.06,.09,.25,8,glassMs[1],-.3,.97,0,p);mug(r,.3-0,.85,d/2-.45);sol(r,0,d/2-.45,Math.PI,.8,.25);}
+  {const p=pc(r,-2.4,d/2-.45,Math.PI);box(1.6,.85,.45,woodDM,0,.42,0,p);cyl(.06,.09,.25,8,glassMs[1],-.3,.97,0,p);mug(r,-2.7,.85,d/2-.45);sol(r,-2.4,d/2-.45,Math.PI,.8,.25);}stairs(r,1.3,3.8,'henhome_up');
+  {const k=new T.Group();k.position.set(-1.45,1.25,-d/2+.68);r.g.add(k);box(.03,.03,.1,brassM,0,0,0,k);const ring=new T.Mesh(new T.TorusGeometry(.035,.007,5,10),brassM);ring.position.set(0,-.06,.06);k.add(ring);box(.012,.13,.012,brassM,0,-.15,.06,k);box(.035,.025,.008,brassM,.012,-.2,.06,k);
+   item(r,'key',k,-1.45,-d/2+1,1.5,'the tower key',["The tower key hangs here, just as Hensley said. You lift it off the hook."],{label:()=>S.h>=18?'the tower key':'the brass hook',vis:()=>!S.key&&S.h>=18,verb:()=>S.h>=18&&!S.key?'Take':'Examine',check:()=>S.h<18?["An empty brass hook by the fireplace. The little plate underneath reads: TOWER."]:NPC.find(n=>n.id==='hensley').inRoom==='henhome'?["Hensley is right here, warming his hands. Not with him watching."]:null});}
   hanging(r,0,-.4,'chand');
   rt(r,w/2-.6,-d/2+.7,1.5,'the tall clock',["A tall clock, stopped at 11:59.","Someone has been winding it every day anyway. The key is still warm."]);
   rt(r,w/2-.8,.9,1.4,'the papers',["Drafts of a speech. \"Another perfectly ordinary day in Hollowmere.\"","He has written it forty times. Every copy is dated today."]);}});
@@ -1051,6 +1108,53 @@ mkRoom('f3',{w:6,d:5,h:3,wall:'#dccab0',wins:[['R',-.5],['B',-1.4]],
   fireplace(r,-1.8,d/2-.35,Math.PI);bed(r,w/2-.6,-1.1+.1,-Math.PI/2,.9,1.8,'#8a6a4a');crate(r,1,.9,.3,.5);hanging(r,0,0,'lantern');rug(r,-.3,.6,0,1.6,1.2,'#6a4a3a');
   rt(r,.4,-d/2+.7,1.8,'the shoes',["A pair of fine shoes, freshly stitched. The ticket reads: \"Master Aldous. Ready tomorrow.\"","There is dust on them. A lot of dust."]);}});
 
+/* upstairs */
+mkRoom('workshop_up',{upper:'workshop',stair:[-1.6,-4.3],w:9,d:7,h:2.7,wall:'#d8ccb4',wins:[['L',-1.2],['R',-1],['B',1.8]],
+ build:r=>{const {w,d}=r;
+  bed(r,-3,-d/2+1.1,0,1.2,2,'#4a5a6a');crate(r,-1.9,-d/2+.45,0,.55);candle(r,-1.9,.55,-d/2+.45);
+  {const t=table(r,2.4,-d/2+.6,0,1.7,.8,.78);chair(r,2.4,-d/2+1.3,Math.PI);candle(r,1.8,.8,-d/2+.45);
+   const bk=new T.Group();bk.position.set(2.5,.8,-d/2+.6);r.g.add(bk);box(.34,.05,.26,L({color:'#5a2a24'}),0,.025,0,bk);box(.32,.012,.24,clothW,0,.056,0,bk);
+   for(let i=0;i<5;i++){const s=new T.Mesh(new T.PlaneGeometry(.21,.29),clothW);s.rotation.set(-Math.PI/2,0,rnd()*.8-.4);s.position.set(2+rnd()*.3,.79+i*.003,-d/2+.7+rnd()*.15);r.g.add(s);}}
+  // telescope at the window, aimed at the tower
+  {const p=pc(r,w/2-1,-1,-.5);for(let i=0;i<3;i++){const a=i/3*6.283,l=box(.03,1.2,.03,woodDM,Math.cos(a)*.18,.58,Math.sin(a)*.18,p);l.rotation.z=Math.cos(a)*.15;l.rotation.x=-Math.sin(a)*.15;}const tb=cyl(.05,.08,.9,10,brassM,0,1.25,0,p);tb.rotation.z=-1.2;solc(r,w/2-1,-1,.35);}
+  shelf(r,-w/2+.22,.2,Math.PI/2,1.6,2.1,'books');paint(r,0,1.6,-d/2+.04,0,1,.75,starsT);paint(r,w/2-.04,1.6,1.4,-Math.PI/2,.8,.6,PAINT.land);
+  for(const [x,y,rad,sp] of[[-.9,2,.13,-3600],[1,2.1,.11,60],[-2.4,1.9,.1,0]])wallClock(r,x,y,-d/2+.05,0,rad,sp);
+  rug(r,.3,.3,0,2.4,1.6,'#5a3a2a');hanging(r,0,-.6,'lantern');{const p=pc(r,1.2,1.4,.4);box(.9,.5,.55,L({map:woodT,color:'#6a4a30'}),0,.25,0,p);box(.94,.06,.58,brassM,0,.52,0,p);box(.12,.12,.04,brassM,0,.38,.29,p);sol(r,1.2,1.4,.4,.45,.3);}
+  rt(r,2.4,-d/2+.6,1.7,"Aldous's diary",["The last page, the ink still glossy:","\"The mechanism must be wound backwards every night at eleven, or the day will not hold.","If I cannot do it, my apprentice must. Forgive me.\""],null,'diary');
+  rt(r,w/2-1,-1,1.5,'the telescope',["Aimed straight at the tower clock. Pencil marks on the brass:","11:59. 11:59. 11:59. Hundreds of them."]);
+  rt(r,1.2,1.4,1.5,'the tool chest',["A chest of fine clockmaker's tools.","Every single one is labelled in YOUR handwriting."]);}});
+
+mkRoom('hall_up',{upper:'hall',stair:[1.6,4.7],w:10,d:8,h:2.8,stone:1,wall:'#e4dccc',wins:[['L',-1.5],['R',-1.5],['B',0]],
+ build:r=>{const {w,d}=r;
+  for(const x of[-3.6,-1.2,1.2,3.6])shelf(r,x,-d/2+.22,0,2,2.4,'books');shelf(r,-w/2+.22,1.2,Math.PI/2,2,2.4,'books');
+  {const t=table(r,0,-.4,0,2.6,1.3,.82);const pl=new T.Mesh(new T.PlaneGeometry(1,1),L({map:plansT}));pl.rotation.set(-Math.PI/2,0,.1);pl.position.set(.2,.86,-.4);r.g.add(pl);candle(r,-.9,.86,-.7);candle(r,1,.86,-.1);for(const s of[-1,1])chair(r,s*.7,.55,Math.PI);}
+  {const p=pc(r,w/2-.5,.6,-Math.PI/2);box(.8,.6,.6,ironM,0,.3,0,p);box(.1,.14,.04,brassM,0,.38,.31,p);sol(r,w/2-.5,.6,-Math.PI/2,.4,.32);}
+  crate(r,-w/2+.5,-1.4,.1,.45);crate(r,-w/2+.5,-1.4,.5,.4).position.y=.45;crate(r,-w/2+.5,-2.2,.2,.5);
+  hanging(r,0,-.4,'chand');paint(r,w/2-.04,1.7,-1.5,-Math.PI/2,1.4,1,PAINT.map);
+  rt(r,0,-.4,1.8,'the tower plans',["Blueprints of the clock tower. The great clock has two winding cranks.","One is marked FORWARD. The other, added in Aldous's red ink: BACK."],null,'plans');
+  rt(r,-1.2,-d/2+.5,1.6,'the ledgers',["Births, deaths, weddings. In every single ledger, the last entry is dated today."]);
+  rt(r,w/2-.5,.6,1.4,'the strongbox',["Locked. Scratched into the lid: \"H. holds the key. A. holds the hour.\""]);}});
+
+mkRoom('tavern_up',{upper:'tavern',stair:[1.4,4.3],w:9,d:7,h:2.6,wall:'#d8c4a4',wins:[['L',-1.3],['B',-2.4],['B',2]],
+ build:r=>{const {w,d}=r;
+  bed(r,-3.4,-d/2+1.1,0,1,1.9,'#7a5a3a');bed(r,-.9,-d/2+1.1,0,1,1.9,'#a8a8a0');
+  {const p=pc(r,-2.15,-d/2+.35,0);box(.5,.75,.4,woodDM,0,.37,0,p);cyl(.15,.12,.08,10,clothW,0,.8,0,p);cyl(.05,.06,.2,7,potM,.12,.9,0,p);sol(r,-2.15,-d/2+.35,0,.25,.2);}
+  {const p=pc(r,1.9,-d/2+.6,0);box(.9,.5,.5,L({map:woodT,color:'#4a3a2a'}),0,.25,0,p);box(.94,.05,.54,ironM,0,.5,0,p);for(const s of[-1,1])box(.05,.5,.52,ironM,s*.3,.25,0,p);const lb=new T.Mesh(new T.PlaneGeometry(.3,.12),clothW);lb.position.set(0,.3,.26);p.add(lb);sol(r,1.9,-d/2+.6,0,.45,.27);}
+  {const p=pc(r,w/2-.3,-.4,-Math.PI/2);for(let i=0;i<4;i++)box(.08,.25,.08,woodDM,-.6+i*.4,1.6,0,p);box(1.5,.05,.12,woodDM,0,1.5,-.03,p);const ct=new T.Mesh(new T.BoxGeometry(.5,1,.12),L({color:'#3a3a4a'}));ct.position.set(-.2,1,.05);p.add(ct);}
+  rug(r,-2.1,-.6,0,3,1.3,'#7a4a2a');hanging(r,-2,.4,'lantern');chair(r,.4,.6,-.6);paint(r,-w/2+.04,1.5,.8,Math.PI/2,.8,.6,PAINT.sea);
+  rt(r,1.9,-d/2+.6,1.6,'the trunk',["A travelling trunk. The label: A. Corvin.","Aldous rented this room the night he vanished. Then he never came up to sleep in it."],null,'room');
+  rt(r,-.9,-d/2+1.1,1.5,'the made bed',["Folded with soldierly care. Nobody has ever slept in it."]);}});
+
+mkRoom('henhome_up',{upper:'henhome',stair:[1.3,3.8],w:8,d:7,h:2.7,wall:'#e2d8cc',wins:[['L',-1],['B',-2.2],['R',0]],
+ build:r=>{const {w,d}=r;
+  bed(r,-2.4,-d/2+1.25,0,1.7,2.1,'#3a4a7a');{const p=pc(r,-2.4,-d/2+.3,0);for(const s of[-1,1])box(.08,2,.08,woodDM,s*.85,1,0,p);box(1.8,.1,.1,woodDM,0,2,0,p);const cn=new T.Mesh(new T.PlaneGeometry(1.7,1.4),L({color:'#6a2a3a',side:T.DoubleSide}));cn.position.set(0,1.3,.02);p.add(cn);}
+  {const p=pc(r,1.2,-d/2+.4,0);box(1.2,2.1,.6,woodDM,0,1.05,0,p);box(.5,1.8,.02,L({map:plankT,color:'#b89070'}),-.28,1.05,.31,p);box(.5,1.8,.02,L({map:plankT,color:'#b89070'}),.28,1.05,.31,p);sol(r,1.2,-d/2+.4,0,.6,.32);}
+  {const t=table(r,w/2-.6,-.6,-Math.PI/2,1.2,.6,.76);chair(r,w/2-1.15,-.6,Math.PI/2);candle(r,w/2-.55,.78,-.95);const lt=new T.Mesh(new T.PlaneGeometry(.21,.29),clothW);lt.rotation.set(-Math.PI/2,0,.2);lt.position.set(w/2-.65,.79,-.5);r.g.add(lt);}
+  {const p=pc(r,-w/2+.3,.8,Math.PI/2);box(.6,1.5,.05,brassM,0,1.25,0,p);const m=new T.Mesh(new T.PlaneGeometry(.5,1.4),L({color:'#a8b8c8',emissive:'#1a2028'}));m.position.set(0,1.25,.03);p.add(m);}
+  rug(r,-.4,.3,0,2.6,1.8,'#7a2a2a');hanging(r,-.4,-.5,'lantern');
+  rt(r,w/2-.6,-.6,1.5,'the letter',["A letter in Aldous's hand, addressed to the Mayor:","\"Keep the key. Whatever I say tomorrow, do not give it back to me. Give it to my apprentice. They will understand.\""],null,'letter');
+  rt(r,-w/2+.4,.8,1.4,'the mirror',["You look tired. For a second your reflection looks much, much older."]);}});
+
 // house doors lead in
 DOORS.forEach(dd=>{if(INT[dd.id])things.push({x:dd.x,z:dd.z,r:2,label:dd.label||'the house',verb:'Enter',use:()=>enterRoom(dd.id)});});
 
@@ -1080,6 +1184,88 @@ function updInterior(dt,t){
  if(src===room.win){sun.color.copy(skyU.bot.value).lerp(new T.Color('#fff4e0'),.6);sun.intensity=.75*day;}
  else{sun.color.set('#ff9a50');sun.intensity=.55+fl*.5;}
  ANIM.forEach(a=>{if(a.r===room)a.f(dt,t);});}
+
+/* ---------- first-person hands: drawn in their own pass so they never clip into walls ---------- */
+const hScene=new T.Scene(),hCam=new T.PerspectiveCamera(62,1,.01,5);
+const hHemi=new T.HemisphereLight('#ffffff','#444444',.8),hKey=new T.DirectionalLight('#ffffff',.6),hLamp=new T.PointLight('#ffb060',0,.9,2);
+hKey.position.set(-.4,1,.7);hScene.add(hHemi,hKey,hLamp);
+const hSkin=L({color:'#c99a7e'}),hSleeve=L({color:'#3f6e8c'}),hCuff=L({color:'#2c4c60'}),hBrass=L({color:'#d0a858',emissive:'#3a2808'});
+function hArm(g){const a=new T.Mesh(new T.CylinderGeometry(.04,.052,.5,9),hSleeve);a.rotation.x=Math.PI/2;a.position.set(0,-.02,.27);g.add(a);const c=new T.Mesh(new T.CylinderGeometry(.043,.043,.05,9),hCuff);c.rotation.x=Math.PI/2;c.position.set(0,-.02,.04);g.add(c);}
+function finger(g,x,y,z,l,rx,ry){const f=new T.Mesh(new T.BoxGeometry(.017,.016,l),hSkin);f.position.set(x,y,z);f.rotation.set(rx||0,ry||0,0);g.add(f);return f;}
+// right hand: palm up, holding the pocket watch
+const handR=new T.Group();hScene.add(handR);hArm(handR);
+{const palm=new T.Mesh(new T.BoxGeometry(.078,.026,.085),hSkin);palm.position.set(0,-.012,-.035);handR.add(palm);
+ for(let i=0;i<4;i++)finger(handR,.052,.0,-.07+i*.019,.04,0,1.5).rotation.z=.5;finger(handR,-.05,.004,-.04,.045,0,.5);}
+const watchG=new T.Group();watchG.position.set(0,.012,-.04);handR.add(watchG);
+{const cs=new T.Mesh(new T.CylinderGeometry(.042,.042,.014,18),hBrass);watchG.add(cs);const fc=new T.Mesh(new T.CircleGeometry(.036,18),L({map:faceT}));fc.rotation.x=-Math.PI/2;fc.position.y=.0075;watchG.add(fc);
+ const crown=new T.Mesh(new T.CylinderGeometry(.007,.007,.012,6),hBrass);crown.rotation.x=Math.PI/2;crown.position.set(0,0,-.048);watchG.add(crown);
+ const ch=new T.Mesh(new T.TorusGeometry(.03,.003,4,12,Math.PI*1.3),hBrass);ch.position.set(.02,-.01,.035);ch.rotation.x=Math.PI/2;watchG.add(ch);}
+const wH=new T.Group(),wM=new T.Group();wH.position.y=wM.position.y=.009;watchG.add(wH,wM);
+{const h=new T.Mesh(new T.BoxGeometry(.004,.002,.019),L({color:'#1a1410'}));h.position.z=-.009;wH.add(h);const m=new T.Mesh(new T.BoxGeometry(.003,.002,.03),L({color:'#1a1410'}));m.position.z=-.015;wM.add(m);}
+// left hand: a fist around the lantern handle
+const handL=new T.Group();hScene.add(handL);hArm(handL);
+{const fist=new T.Mesh(new T.BoxGeometry(.07,.075,.07),hSkin);fist.position.set(0,0,-.03);handL.add(fist);for(let i=0;i<4;i++)finger(handL,.038,.03-i*.02,-.03,.05,0,0).scale.set(1,1,.9);}
+const hLantern=new T.Group(),hLant0=lanternMesh(lampGlassM);hLant0.scale.setScalar(.36);hLant0.position.y=-.16;hLantern.add(hLant0);hLantern.position.set(0,-.03,-.03);handL.add(hLantern);
+const carryL=new T.PointLight('#ffb466',0,10,1.4);scene.add(carryL);
+let hDown=1,hSw=0,lastYaw=0;
+function updHands(dt,t,moving){
+ const show=S.phase==='play'&&!D&&!cardOpen;hDown+=((show?0:1)-hDown)*Math.min(1,dt*6);
+ const lant=has('lantern'),dy=Math.atan2(Math.sin(yaw-lastYaw),Math.cos(yaw-lastYaw));lastYaw=yaw;hSw+=(Math.max(-.06,Math.min(.06,dy*1.5))-hSw)*Math.min(1,dt*8);
+ const bx=Math.cos(bobT*.5)*.012,by=Math.abs(Math.sin(bobT))*.012;
+ handR.position.set(.25+bx+hSw,-.235-by-hDown*.35,-.44);handR.rotation.set(1.05+Math.sin(t*1.3)*.02,-.3,.15);handR.scale.setScalar(.82);
+ handL.visible=lant;handL.position.set(-.19+bx+hSw,-.03-by-hDown*.45,-.46);handL.rotation.set(.5,-1.05,0);hLantern.rotation.set(0,0,0);hLantern.quaternion.copy(handL.quaternion).invert();hLantern.rotateX(Math.sin(t*2+bobT)*.05);hLantern.rotateZ(Math.sin(bobT*.5)*.12);
+ const hh=Math.min(S.h,24);wM.rotation.y=-(hh%1)*6.283;wH.rotation.y=-(hh%12)/12*6.283;
+ hCam.fov=cam.fov;hCam.aspect=cam.aspect;hCam.updateProjectionMatrix();
+ hHemi.color.copy(hemi.color);hHemi.groundColor.copy(hemi.groundColor);hHemi.intensity=hemi.intensity+(room?.3:.05);
+ hKey.color.copy(sun.color);hKey.intensity=room?.35:sun.intensity*.75;hLamp.intensity=lant?.9+Math.sin(t*13)*.05:0;
+ // the lantern lights the world too
+ carryL.intensity=lant&&S.phase==='play'?(room?.12+night*.3:.08+night*.8):0;
+ if(lant)carryL.position.set(player.position.x,player.position.y+1.05,player.position.z);
+}
+
+/* ---------- overheard: Hensley and Tobias at the Brass Owl in the evening ---------- */
+const OVS=[
+ ['tobias',"{drunk}Give it here, Hensley. Fifty years I rang that bell."],
+ ['hensley',"{stern}The key stays where it is, Tobias. Aldous made me promise."],
+ ['tobias',"{angry}On your belt, day and night. Like a jailer."],
+ ['hensley',"{smug}Not tonight. Tonight it hangs on the hook by my fireplace, and I'm here."],
+ ['tobias',"{tired}...In an empty house. Very safe."],
+ ['hensley',"{laugh}Nobody in Hollowmere has locked a door in a hundred years!"],
+];
+let OV=null;
+function updOverhear(dt){
+ const T_=NPC.find(n=>n.id==='tobias'),H_=NPC.find(n=>n.id==='hensley'),el=$('ovh');
+ const ok=S.phase==='play'&&room&&room.id==='tavern'&&T_.inRoom==='tavern'&&H_.inRoom==='tavern'&&!T_.talking&&!H_.talking;
+ if(!OV){if(ok&&!S.heard&&!D){OV={i:0,n:0,w:0};S.heard=true;}else{el.hidden=true;return;}}
+ if(!ok){if(OV.i<OVS.length)S.heard=false;OV=null;el.hidden=true;return;}
+ lookAt(T_.g,H_.g.position.x,H_.g.position.z,true,dt);lookAt(H_.g,T_.g.position.x,T_.g.position.z,true,dt);
+ if(D||jOpen||cardOpen){el.hidden=true;return;}
+ const [who,raw]=OVS[OV.i],m=/^\{(\w+)\}\s*/.exec(raw),txt=m?raw.slice(m[0].length):raw,n=who==='tobias'?T_:H_;
+ if(OV.n<txt.length){OV.n=Math.min(txt.length,OV.n+dt*40);const fc=n.g.userData.face;fc.talk=.12;fc.ch=txt[(OV.n|0)-1]||' ';fc.mood=m?m[1]:null;}
+ else{OV.w+=dt;if(OV.w>1.4){OV.i++;OV.n=0;OV.w=0;if(OV.i>=OVS.length){OV=null;el.hidden=true;addClue('hook');return;}}}
+ el.hidden=false;el.innerHTML=`<b>${n.name}</b> ${txt.slice(0,OV.n|0)}`;
+}
+
+/* ---------- ambient sound for every place ---------- */
+let amb=null;
+function ambInit(){if(amb||!AC)return;const sr=AC.sampleRate,nb=AC.createBuffer(1,sr*2,sr),d=nb.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+ const out=AC.createGain();out.connect(master);
+ const loop=(type,f,q)=>{const s=AC.createBufferSource();s.buffer=nb;s.loop=true;s.loopStart=Math.random();const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;if(q)fl.Q.value=q;const g=AC.createGain();g.gain.value=0;s.connect(fl);fl.connect(g);g.connect(out);s.start(0,Math.random()*1.5);return{fl,g};};
+ amb={nb,out,wind:loop('lowpass',420),mur:loop('bandpass',520,1.6),mur2:loop('bandpass',900,2),rum:loop('lowpass',170),tick:0,crk:0,cri:0};}
+function burst(f,type,vol,dur,when){const t=AC.currentTime+(when||0),s=AC.createBufferSource();s.buffer=amb.nb;const fl=AC.createBiquadFilter();fl.type=type;fl.frequency.value=f;fl.Q.value=type==='bandpass'?4:.7;const g=AC.createGain();g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(fl);fl.connect(g);g.connect(amb.out);s.start(t,Math.random()*1.8,dur+.02);}
+const TICKS={workshop:9,workshop_up:3,henhome:1.5,hall:1,tavern:1,hall_up:.5};
+function updAmb(dt){
+ if(!AC)return;ambInit();const t=AC.currentTime,set=(g,v)=>g.gain.setTargetAtTime(v,t,.25);
+ amb.out.gain.setTargetAtTime(muted||S.phase==='title'?0:1,t,.1);
+ const inR=!!room,hd=inR&&room.hearth?player.position.distanceTo(room.hearth):99,prox=Math.max(0,1-hd/7);
+ set(amb.wind.g,inR?.004:.035+night*.02);amb.wind.fl.frequency.setTargetAtTime(300+Math.sin(t*.3)*120+Math.sin(t*.71)*60,t,.5);
+ const tav=inR&&room.id==='tavern'?(OV?.35:1)*(S.h>=12?1:.3):0;
+ set(amb.mur.g,tav*.05*(.6+Math.random()*.6));set(amb.mur2.g,tav*.02*(.5+Math.random()));amb.mur.fl.frequency.setTargetAtTime(380+Math.random()*420,t,.06);amb.mur2.fl.frequency.setTargetAtTime(800+Math.random()*700,t,.05);
+ set(amb.rum.g,prox*.09);
+ const tr=inR?TICKS[room.id]||0:0;amb.tick+=dt*tr;while(amb.tick>1){amb.tick-=1;burst(2600+Math.random()*3000,'bandpass',.05+Math.random()*.05,.02,Math.random()*.04);}
+ amb.crk+=dt*prox*9;while(amb.crk>1){amb.crk-=1;burst(1800+Math.random()*3000,'highpass',.02+Math.random()*.06*prox,.006+Math.random()*.02,Math.random()*.05);}
+ if(!inR&&night>.5){amb.cri+=dt*.7;while(amb.cri>1){amb.cri-=1;const f=4200+Math.random()*600;for(let i=0;i<3;i++){const o=AC.createOscillator(),g=AC.createGain(),s0=t+i*.07;o.frequency.value=f;g.gain.setValueAtTime(0,s0);g.gain.linearRampToValueAtTime(.012,s0+.01);g.gain.exponentialRampToValueAtTime(.0001,s0+.05);o.connect(g);g.connect(amb.out);o.start(s0);o.stop(s0+.06);}}}
+}
 
 /* ---------- collision ---------- */
 function collide(p,r){
@@ -1189,7 +1375,7 @@ function begin(){
 let rec=[],ghostRec=[],gi=0,recT=0,tollT=0,lastHour=6,flash=0;
 function startToll(){S.h=24;S.phase='toll';tollT=0;$('prompt').hidden=true;if(D){$('dlg').hidden=true;D=null;}if(jOpen)toggleJ();for(let i=0;i<13;i++)bell(1.25,98,i*.7);}
 function newLoop(){
- S.loop++;S.h=6;S.key=false;lastHour=6;ghostRec=rec;rec=[];gi=0;
+ S.loop++;S.h=6;S.key=false;S.inv=[];S.heard=false;lastHour=6;ghostRec=rec;rec=[];gi=0;
  NPC.forEach(n=>{n.talking=false;});placeAll();
 }
 
@@ -1280,7 +1466,7 @@ function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,pla
  if(S.phase==='reset')flash=cardOpen?1:0;
  postM.uniforms.flash.value=Math.min(1,flash);
  skyG.position.copy(cam.position);
- env(S.phase==='title'?6.5:S.h);updInterior(dt,t);
+ env(S.phase==='title'?6.5:S.h);updInterior(dt,t);updItems();updOverhear(dt);updHands(dt,t,moving);updAmb(dt);
  // motes
  for(let i=0;i<NF;i++){const b=fBase[i];fPos[i*3]=b[0]+Math.sin(t*.3+b[3])*1.2;fPos[i*3+1]=b[1]+Math.sin(t*.9+b[3]*2)*.35;fPos[i*3+2]=b[2]+Math.cos(t*.25+b[3])*1.2;}
  fGeo.attributes.position.needsUpdate=true;
@@ -1290,7 +1476,7 @@ function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,pla
   const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rid=room?room.id:null;
   const score=(x,z,rad)=>{const dx=x-p.x,dz=z-p.z,d=Math.hypot(dx,dz);if(d>rad)return 1e9;const dot=d<.6?1:(dx*fx+dz*fz)/d;if(dot<.45)return 1e9;return d*(1.7-dot);};
   NPC.forEach(n=>{if(n.inRoom!==rid)return;const v=score(n.g.position.x,n.g.position.z,2.6);if(v<best){best=v;near=n;}});
-  things.forEach(o=>{if((o.room||null)!==rid)return;const v=score(o.x,o.z,o.r);if(v<best){best=v;near=o;}});
+  things.forEach(o=>{if((o.room||null)!==rid||(o.hide&&o.hide()))return;const v=score(o.x,o.z,o.r);if(v<best){best=v;near=o;}});
  }
  $('cross').className=near&&!D?'on':'';$('cross').hidden=!!D||S.phase!=='play';
  const pr=$('prompt');
