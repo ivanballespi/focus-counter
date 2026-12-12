@@ -335,27 +335,61 @@ function person(look){
  for(let f=0;f<tr.length;f+=3){const a=tr[f],b=tr[f+1],c=tr[f+2];va.fromArray(pos,a*3);vb.fromArray(pos,b*3).sub(va);vc.fromArray(pos,c*3).sub(va);vb.cross(vc);for(const k of[a,b,c]){const o=SH.vid[k]*3;acc[o]+=vb.x;acc[o+1]+=vb.y;acc[o+2]+=vb.z;}}
  for(let i=0;i<n;i++){const o=SH.vid[i]*3,l=Math.hypot(acc[o],acc[o+1],acc[o+2])||1;nor[i*3]=acc[o]/l;nor[i*3+1]=acc[o+1]/l;nor[i*3+2]=acc[o+2]/l;}
  const norA=new T.BufferAttribute(nor,3);
- const mkGeo=(P,idx)=>{const ge=new T.BufferGeometry();ge.setAttribute('position',new T.BufferAttribute(P,3));ge.setAttribute('normal',norA);ge.setAttribute('uv',SH.uv);ge.setAttribute('skinIndex',SH.si);ge.setAttribute('skinWeight',SH.sw);ge.setIndex(new T.BufferAttribute(idx,1));return ge;};
+ // garment normals: area-weighted face normals averaged over a 1.5cm radius, so dense mesh patches never shade as bumps
+ const smoothN=(P,idx)=>{const R=.015,cell=new Map(),F=[],key=(x,y,z)=>((Math.floor(x/R)+512)*1048576+(Math.floor(y/R)+512)*1024+(Math.floor(z/R)+512));
+  for(let f=0;f<idx.length;f+=3){const a=idx[f],b=idx[f+1],c=idx[f+2];va.fromArray(P,a*3);vb.fromArray(P,b*3).sub(va);vc.fromArray(P,c*3).sub(va);vb.cross(vc);
+   const cx=(P[a*3]+P[b*3]+P[c*3])/3,cy=(P[a*3+1]+P[b*3+1]+P[c*3+1])/3,cz=(P[a*3+2]+P[b*3+2]+P[c*3+2])/3,k=F.length;F.push([cx,cy,cz,vb.x,vb.y,vb.z]);const h=key(cx,cy,cz);if(!cell.has(h))cell.set(h,[]);cell.get(h).push(k);}
+  const N=new Float32Array(n*3),used=new Set(idx);
+  for(let i=0;i<n;i++){if(!used.has(i)){N[i*3]=nor[i*3];N[i*3+1]=nor[i*3+1];N[i*3+2]=nor[i*3+2];continue;}
+   const x=P[i*3],y=P[i*3+1],z=P[i*3+2],gx=Math.floor(x/R),gy=Math.floor(y/R),gz=Math.floor(z/R);let sx=0,sy=0,sz=0;
+   // reference direction keeps front and back of thin parts apart
+   const rx=nor[i*3],ry=nor[i*3+1],rz=nor[i*3+2];
+   for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)for(let dz=-1;dz<=1;dz++){const L=cell.get((gx+dx+512)*1048576+(gy+dy+512)*1024+(gz+dz+512));if(!L)continue;
+    for(const k of L){const q=F[k],d2=(q[0]-x)**2+(q[1]-y)**2+(q[2]-z)**2;if(d2>R*R)continue;if(q[3]*rx+q[4]*ry+q[5]*rz<=0)continue;const wgt=1-Math.sqrt(d2)/R;sx+=q[3]*wgt;sy+=q[4]*wgt;sz+=q[5]*wgt;}}
+   const l=Math.hypot(sx,sy,sz);if(l){N[i*3]=sx/l;N[i*3+1]=sy/l;N[i*3+2]=sz/l;}else{N[i*3]=rx;N[i*3+1]=ry;N[i*3+2]=rz;}}
+  return new T.BufferAttribute(N,3);};
+ const mkGeo=(P,idx,Pn)=>{const ge=new T.BufferGeometry();ge.setAttribute('position',new T.BufferAttribute(P,3));ge.setAttribute('normal',P===pos?norA:smoothN(Pn||P,idx));ge.setAttribute('uv',SH.uv);ge.setAttribute('skinIndex',SH.si);ge.setAttribute('skinWeight',SH.sw);ge.setIndex(new T.BufferAttribute(idx,1));return ge;};
  // skeleton
  const W=i=>new T.Vector3(C.heads[i][0]*S,(C.heads[i][1]-bot)*S,C.heads[i][2]*S);
  const bones=PD.bones.map((nm,i)=>{const b=new T.Bone();b.name=nm;return b;});
  PD.bones.forEach((nm,i)=>{const p=PD.parents[i],w=W(i);if(p<0)bones[i].position.copy(w);else{bones[i].position.copy(w.sub(W(p)));bones[p].add(bones[i]);}});
  const skinM=new T.MeshPhongMaterial({map:SKT[look.id]||null,color:SKT[look.id]?'#ffffff':look.skin,shininess:12,specular:'#1c1612',skinning:true});
- const body=new T.SkinnedMesh(mkGeo(pos,SH.tris),skinM);body.add(bones[0]);g.add(body);body.updateMatrixWorld(true);
+ // skin hidden under clothing is not drawn (no poke-through, fewer triangles)
+ const cov=new Uint8Array(tr.length/3);for(const k of['shirt','pants','boots'])if(C.g[k])for(const t of new Uint16Array(b64(C.g[k])))cov[t]=1;
+ {const vid=SH.vid,edge=new Uint8Array(13400);for(let t=0;t<cov.length;t++)if(!cov[t])for(let e=0;e<3;e++)edge[vid[tr[t*3+e]]]=1;
+  for(let r=0;r<2;r++){const nx=edge.slice();for(let t=0;t<cov.length;t++){const a=vid[tr[t*3]],b=vid[tr[t*3+1]],c=vid[tr[t*3+2]];if(edge[a]|edge[b]|edge[c])nx[a]=nx[b]=nx[c]=1;}edge.set(nx);}
+  for(let t=0;t<cov.length;t++)if(cov[t]&&(edge[vid[tr[t*3]]]|edge[vid[tr[t*3+1]]]|edge[vid[tr[t*3+2]]]))cov[t]=0;}
+ const bIdx=[];for(let t=0;t<cov.length;t++)if(!cov[t])bIdx.push(tr[t*3],tr[t*3+1],tr[t*3+2]);
+ const body=new T.SkinnedMesh(mkGeo(pos,new Uint16Array(bIdx)),skinM);body.add(bones[0]);g.add(body);body.updateMatrixWorld(true);
  const skel=new T.Skeleton(bones);body.bind(skel);body.frustumCulled=false;
  const mats=[skinM];
  // garments = offset shells of the body
- const shell=(key,off,mat,filter,smooth)=>{if(!C.g[key])return null;const ids=new Uint16Array(b64(C.g[key]));const P=new Float32Array(pos.length);for(let i=0;i<n;i++){const o=typeof off==='function'?off(i):off;P[i*3]=pos[i*3]+nor[i*3]*o;P[i*3+1]=pos[i*3+1]+nor[i*3+1]*o;P[i*3+2]=pos[i*3+2]+nor[i*3+2]*o;}
+ // fabric moves as one piece: relax skin weights across the garment
+ const NB=PD.bones.length,smoothSkin=(ge,idx,its)=>{const vid=SH.vid,si=SH.si.array,sw=SH.sw.array,D=new Float32Array(13400*NB),seen=new Uint8Array(13400);
+  for(const i of idx){const v=vid[i];if(seen[v])continue;seen[v]=1;for(let k=0;k<4;k++)D[v*NB+si[i*4+k]]+=sw[i*4+k]/255;}
+  const nb=new Map();for(let f=0;f<idx.length;f+=3)for(let e=0;e<3;e++){const a=vid[idx[f+e]],b=vid[idx[f+(e+1)%3]];if(!nb.has(a))nb.set(a,new Set());nb.get(a).add(b);}
+  const vs=[...nb.keys()];for(let it=0;it<its;it++){const E=D.slice();for(const v of vs){const ns=nb.get(v);for(let b=0;b<NB;b++){let t=D[v*NB+b];for(const o of ns)t+=D[o*NB+b];E[v*NB+b]=t/(ns.size+1);}}D.set(E);}
+  const I=new Uint8Array(n*4),Wt=new Float32Array(n*4);for(let i=0;i<n;i++){const v=vid[i],o=v*NB,top=[];for(let b=0;b<NB;b++)if(D[o+b]>0)top.push(b);top.sort((x,y)=>D[o+y]-D[o+x]);let sum=0;for(let k=0;k<4&&k<top.length;k++)sum+=D[o+top[k]];
+   if(!sum){for(let k=0;k<4;k++){I[i*4+k]=si[i*4+k];Wt[i*4+k]=sw[i*4+k]/255;}continue;}for(let k=0;k<4;k++){I[i*4+k]=k<top.length?top[k]:0;Wt[i*4+k]=k<top.length?D[o+top[k]]/sum:0;}}
+  ge.setAttribute('skinIndex',new T.BufferAttribute(I,4));ge.setAttribute('skinWeight',new T.BufferAttribute(Wt,4));};
+ const shell=(key,off,mat,filter,smooth,minF,wSmooth)=>{if(!C.g[key])return null;const ids=new Uint16Array(b64(C.g[key]));const P=new Float32Array(pos.length);for(let i=0;i<n;i++){const o=typeof off==='function'?off(i):off;P[i*3]=pos[i*3]+nor[i*3]*o;P[i*3+1]=pos[i*3+1]+nor[i*3+1]*o;P[i*3+2]=pos[i*3+2]+nor[i*3+2]*o;}
   const idx=[];for(const t of ids){const a=tr[t*3],b=tr[t*3+1],c=tr[t*3+2];if(!filter||filter(a)&&filter(b)&&filter(c))idx.push(a,b,c);}
-  {const vid=SH.vid,acc=new Map(),nb=new Map();for(let f=0;f<idx.length;f+=3)for(let e=0;e<3;e++){const a=vid[idx[f+e]],b=vid[idx[f+(e+1)%3]];if(!nb.has(a))nb.set(a,new Set());if(!nb.has(b))nb.set(b,new Set());nb.get(a).add(b);nb.get(b).add(a);}
+  let Pn=null;  {const vid=SH.vid,acc=new Map(),nb=new Map();for(let f=0;f<idx.length;f+=3)for(let e=0;e<3;e++){const a=vid[idx[f+e]],b=vid[idx[f+(e+1)%3]];if(!nb.has(a))nb.set(a,new Set());if(!nb.has(b))nb.set(b,new Set());nb.get(a).add(b);nb.get(b).add(a);}
    const PV=new Map(),cnt=new Map();for(const i of new Set(idx)){const v=vid[i];const q=PV.get(v)||[0,0,0];q[0]+=P[i*3];q[1]+=P[i*3+1];q[2]+=P[i*3+2];PV.set(v,q);cnt.set(v,(cnt.get(v)||0)+1);}
    for(const [v,q] of PV){const k=cnt.get(v);q[0]/=k;q[1]/=k;q[2]/=k;}
-   for(let it=0;it<(smooth||0);it++){const NP=new Map();for(const [v,q] of PV){let x=0,y=0,z=0,k=0;for(const o of nb.get(v)){const r=PV.get(o);x+=r[0];y+=r[1];z+=r[2];k++;}NP.set(v,k?[q[0]*.5+x/k*.5,q[1]*.5+y/k*.5,q[2]*.5+z/k*.5]:q);}for(const [v,q] of NP)PV.set(v,q);}
-   for(const i of new Set(idx)){const q=PV.get(vid[i]);let x=q[0],y=q[1],z=q[2];const o=(typeof off==='function'?off(i):off)*.7,d=(x-pos[i*3])*nor[i*3]+(y-pos[i*3+1])*nor[i*3+1]+(z-pos[i*3+2])*nor[i*3+2];if(d<o){x+=nor[i*3]*(o-d);y+=nor[i*3+1]*(o-d);z+=nor[i*3+2]*(o-d);}P[i*3]=x;P[i*3+1]=y;P[i*3+2]=z;}}
-  const m=new T.SkinnedMesh(mkGeo(P,new Uint16Array(idx)),mat);g.add(m);m.bind(skel,body.bindMatrix);m.frustumCulled=false;mats.push(mat);return m;};
+   const xs=typeof smooth==='object'?smooth:null,sm0=xs?xs.n:smooth||0,xsV=new Set();if(xs)for(const i of new Set(idx))if(xs.f(i))xsV.add(vid[i]);
+   for(let it=0;it<sm0+(xs?xs.it:0);it++){const NP=new Map();for(const [v,q] of PV){if(it>=sm0&&!xsV.has(v))continue;let x=0,y=0,z=0,k=0;for(const o of nb.get(v)){const r=PV.get(o);x+=r[0];y+=r[1];z+=r[2];k++;}NP.set(v,k?[q[0]*.5+x/k*.5,q[1]*.5+y/k*.5,q[2]*.5+z/k*.5]:q);}for(const [v,q] of NP)PV.set(v,q);}
+   for(const i of new Set(idx)){const q=PV.get(vid[i]);let x=q[0],y=q[1],z=q[2];const o=(typeof off==='function'?off(i):off)*(minF?minF(i):.7),d=(x-pos[i*3])*nor[i*3]+(y-pos[i*3+1])*nor[i*3+1]+(z-pos[i*3+2])*nor[i*3+2];if(d<o){x+=nor[i*3]*(o-d);y+=nor[i*3+1]*(o-d);z+=nor[i*3+2]*(o-d);}P[i*3]=x;P[i*3+1]=y;P[i*3+2]=z;}
+   // shading comes from a much smoother copy of the garment, so dense mesh patches never read as bumps
+   const Q=new Map();for(const i of new Set(idx))Q.set(vid[i],[P[i*3],P[i*3+1],P[i*3+2]]);
+   for(let it=0;it<30;it++){const NQ=new Map();for(const [v,q] of Q){let x=0,y=0,z=0,k=0;for(const o of nb.get(v)){const r=Q.get(o);x+=r[0];y+=r[1];z+=r[2];k++;}NQ.set(v,k?[q[0]*.3+x/k*.7,q[1]*.3+y/k*.7,q[2]*.3+z/k*.7]:q);}for(const [v,q] of NQ)Q.set(v,q);}
+   Pn=new Float32Array(P.length);for(const i of new Set(idx)){const q=Q.get(vid[i]);Pn[i*3]=q[0];Pn[i*3+1]=q[1];Pn[i*3+2]=q[2];}}
+  const ge=mkGeo(P,new Uint16Array(idx),Pn);if(wSmooth)smoothSkin(ge,idx,wSmooth);
+  const m=new T.SkinnedMesh(ge,mat);g.add(m);m.bind(skel,body.bindMatrix);m.frustumCulled=false;mats.push(mat);return m;};
  const cloth=(col,o)=>new T.MeshPhongMaterial(Object.assign({color:col,map:clothT,shininess:4,specular:'#0c0c0c',side:T.DoubleSide,skinning:true},o||{}));
  const eyeY=(C.eyeL[1]-bot)*S,headTop=(C.top-bot)*S;
- shell('shirt',.007,cloth(look.shirt),null,6);
+ {const ch=['spine03','spine02','spine01'].map(BI);
+  shell('shirt',.008,cloth(look.shirt),null,{n:16,it:120,f:i=>ch.includes(SH.dom[i])&&nor[i*3+2]>.1},i=>ch.includes(SH.dom[i])&&nor[i*3+2]>0?-9:.7,8);}
  if(look.vest){const tb=['spine05','spine04','spine03','spine02','spine01','clavicle.L','clavicle.R'].map(BI);shell('shirt',.011,cloth(look.vest),i=>tb.includes(SH.dom[i]),7);}
  shell('pants',.0055,cloth(look.pants),null,4);
  shell('boots',.008,cloth(look.boots,{map:null,shininess:30,specular:'#2a2420'}),null,5);
@@ -392,7 +426,8 @@ function person(look){
  {const [r0,zc]=radAt(waistY-.035);const bl=at('root',new T.Mesh(new T.CylinderGeometry(r0+.012,r0+.012,.035,24,1,true),P('#3a2416',{side:T.DoubleSide})),0,waistY-.035,0);bl.position.z=zc-hipW.z;bl.scale.z=.85;if(look.dress||look.coat)bl.visible=false;}
  // (collar ring removed: shell neckline reads cleaner)
  const shd=new T.Mesh(new T.CircleGeometry(.45,16),shadowM);shd.rotation.x=-Math.PI/2;shd.position.y=.02;g.add(shd);u.shadow=shd;
- u.face={talk:0,tt:0};u.mats=mats;u.eyeY=eyeY;u.top=headTop;
+ const headScale=Math.abs(C.eyeL[0]-C.eyeR[0])*S/.062;
+ u.face={talk:0,tt:0,mood:null,v:Object.fromEntries(AU.map(a=>[a,0])),vv:[0,0,0],micro:1+rnd()*3,mt:0,sac:0,sx:0,sy:0,emph:0};u.baseMood=look.mood||'neutral';u.fs=headScale;u.mats=mats;u.eyeY=eyeY;u.top=headTop;
  // rest directions for anatomical arm motion
  const dirOf=(a,b)=>W(BI(b)).sub(W(BI(a))).normalize();
  u.arm={L:{up:dirOf('upperarm01.L','lowerarm01.L'),fo:dirOf('lowerarm01.L','wrist.L')},R:{up:dirOf('upperarm01.R','lowerarm01.R'),fo:dirOf('lowerarm01.R','wrist.R')}};
@@ -440,12 +475,70 @@ function animate(g,moving,dt,spd){
  // head + eyes
  u.headYaw+=((u.look||0)-(u.headYaw||0))*Math.min(1,dt*5)||0;
  B.head.rotation.set(Pp.head*.6+(st.fidget?Math.sin(u.t*.9)*.05*(1-w):0),u.headYaw||0,st.fidget?Math.sin(u.t*.7)*.06*(1-w):0);
- u.eyes.forEach(e=>{e.rotation.y+=((u.eyeYaw||0)-e.rotation.y)*Math.min(1,dt*12);});
- // blink with real eyelids
- if(!u.ghost){u.blink-=dt;const cl=u.blink<0;if(u.blink<-.15)u.blink=1.8+Math.random()*4;const lid=cl?.5:0;
-  for(const sd of['L','R']){const up=B['orbicularis03.'+sd],lo=B['orbicularis04.'+sd];up.rotation.x+=(lid-up.rotation.x)*Math.min(1,dt*35);lo.rotation.x+=(-lid*.25-lo.rotation.x)*Math.min(1,dt*35);}
-  const f=u.face;f.talk-=dt;f.tt-=dt;if(f.tt<0){f.tt=.07+Math.random()*.07;u.jaw=f.talk>0?.04+Math.random()*.14:0;}
-  B.jaw.rotation.x+=(u.jaw-B.jaw.rotation.x)*Math.min(1,dt*20);}
+ // ---- face: eyelids, expressions, lip sync ----
+ if(!u.ghost)faceAnim(u,B,dt,w);
+}
+/* facial expression system: moods are mixes of action units driving the face bones */
+const MOOD={
+ neutral:{},
+ warm:{smile:.55,cheek:.6,browIn:.15},
+ happy:{smile:1,cheek:1,browUp:.3,lid:-.04},
+ laugh:{smile:1,cheek:1,browUp:.5,lid:.12,jaw:.1},
+ sad:{frown:.9,browIn:1,lid:.16,pout:.5},
+ worried:{browIn:1,browUp:.35,frown:.35,lid:-.1},
+ angry:{browDown:1,browIn:-1,sneer:.7,frown:.5,press:.8,lid:-.12},
+ stern:{browDown:.6,browIn:-.4,press:.7,frown:.25},
+ surprise:{browUp:1,lid:-.32,jaw:.13,pucker:.35},
+ scared:{browUp:.8,browIn:.9,lid:-.34,frown:.6,jaw:.07,widen:.8},
+ smug:{smirk:1,lid:.14,browUp:.15,browArch:.6},
+ sly:{smirk:.9,lid:.18,browDown:.25,browArch:.8},
+ drunk:{smile:.45,smirk:.5,lid:.34,browUp:.35,jaw:.02},
+ thinking:{browIn:.35,browArch:.7,press:.4,smirk:.25,lid:.1,lookUp:1},
+ tired:{lid:.3,browIn:.3,frown:.25},
+ excited:{smile:.9,cheek:.8,browUp:.8,lid:-.18,jaw:.05}
+};
+const AU=['smile','cheek','frown','pout','browUp','browDown','browIn','browArch','lid','sneer','press','pucker','widen','jaw','smirk','lookUp'];
+const VIS=ch=>{const c=(ch||'').toLowerCase();if('ou'.includes(c))return[.07,0,1];if('aá'.includes(c))return[.15,.1,0];if('ei'.includes(c))return[.07,.7,0];if('mbp'.includes(c))return[-.01,0,0];if('fv'.includes(c))return[.03,.2,0];if('wq'.includes(c))return[.04,0,.9];if(c===' '||c==='.'||c===','||c===''||c==='?'||c==='!')return[0,0,0];return[.05+Math.random()*.05,.2,.1];};
+function faceAnim(u,B,dt,w){
+ const f=u.face,k=Math.min(1,dt*7);
+ // target mood, plus small life: breathing-tied brow drift and random micro-expressions
+ const M=MOOD[f.mood]||MOOD[u.baseMood]||MOOD.neutral;
+ f.micro-=dt;if(f.micro<0){f.micro=2+Math.random()*5;f.mk=Math.random()<.5?'browUp':(Math.random()<.5?'smirk':'browIn');f.mv=.25+Math.random()*.35;f.mt=.5+Math.random()*.6;}
+ f.mt-=dt;
+ for(const a of AU){let t=(M[a]||0)+(f.mt>0&&f.mk===a?f.mv:0);if(f.emph>0&&a==='browUp')t+=f.emph*.8;f.v[a]+=(t-f.v[a])*k;}
+ f.emph=Math.max(0,(f.emph||0)-dt*2.5);
+ // lip sync from the letter being spoken
+ f.talk-=dt;f.tt-=dt;if(f.tt<0){f.tt=.06+Math.random()*.05;const vz=f.talk>0?VIS(f.ch):[0,0,0];f.vis=vz;}
+ const vz=f.vis||[0,0,0];for(let i=0;i<3;i++)f.vv[i]+=(vz[i]-f.vv[i])*Math.min(1,dt*22);
+ const v=f.v,[vJaw,vWide,vRound]=f.vv;
+ // blink (sleepy faces blink slower) + lid base
+ u.blink-=dt;const cl=u.blink<0;if(u.blink<-.14)u.blink=(1.6+Math.random()*4)*(1+v.lid);
+ const lidBase=Math.max(-.35,v.lid-v.widen*.1-v.lookUp*.06),lidUp=cl?.55:lidBase;
+ for(const sd of['L','R']){const up=B['orbicularis03.'+sd],lo=B['orbicularis04.'+sd],sm=(v.smile+v.cheek*.5)*.12;
+  up.rotation.x+=(lidUp-up.rotation.x)*Math.min(1,dt*35);lo.rotation.x+=((cl?-.14:-sm-Math.max(0,v.lid)*.15)-lo.rotation.x)*Math.min(1,dt*35);}
+ // bones are offset from rest in head space (metres)
+ const o=(n,x,y,z)=>{const b=B[n],r=u.rest[n];if(b)b.position.set(r.x+x,r.y+y,r.z+z);};
+ const S=u.fs;
+ for(const sd of['L','R']){const s=sd==='L'?1:-1,sm=v.smile+(sd==='L'?v.smirk:-v.smirk*.25);
+  const rd=v.pucker+vRound,wd=vWide+v.widen;
+  // mouth corner (levator05 in this rig) carries most of a smile / frown
+  o('levator05.'+sd,s*(sm*.009-rd*.005+wd*.004)*S,(sm*.013-v.frown*.007+v.cheek*.002+v.sneer*.001)*S,(-sm*.002+rd*.003)*S);
+  o('oris03.'+sd,s*(sm*.005-rd*.004+wd*.002)*S,(sm*.006-v.frown*.002+v.sneer*.0015)*S,(rd*.003)*S);
+  o('oris07.'+sd,s*(sm*.006-rd*.004+wd*.002)*S,(sm*.006-v.frown*.004+v.pout*.002)*S,(rd*.003+v.pout*.002)*S);
+  o('risorius03.'+sd,s*sm*.003*S,(sm*.004+v.cheek*.003)*S,0);
+  o('levator06.'+sd,0,(v.sneer*.0035)*S,v.sneer*.001*S);
+  const by=(v.browUp*.0055-v.browDown*.004+Math.max(0,v.browIn)*.0015+(sd==='L'?v.browArch*.003:-v.browArch*.0015))*S;
+  o('oculi01.'+sd,-s*Math.max(0,-v.browIn)*.0025*S,by,(v.browDown*.0015)*S);
+  B['oculi01.'+sd].rotation.z=-s*v.browIn*.22;}
+ o('oris05',0,(v.sneer*.002-v.press*.0012+vWide*.0008)*S,(v.pucker*.0035+vRound*.003)*S);
+ o('oris01',0,(v.press*.002+v.pout*.0015)*S,(v.pucker*.0035+vRound*.003+v.pout*.0025)*S);
+ B.jaw.rotation.x+=((v.jaw+vJaw)-B.jaw.rotation.x)*Math.min(1,dt*20);
+ // eyes: saccades, look up when thinking
+ f.sac-=dt;if(f.sac<0){f.sac=.4+Math.random()*1.8;f.sx=(Math.random()-.5)*.12;f.sy=(Math.random()-.5)*.06;}
+ u.eyes.forEach(e=>{e.rotation.y+=((u.eyeYaw||0)+f.sx-e.rotation.y)*Math.min(1,dt*14);e.rotation.x+=((-v.lookUp*.25)+f.sy-e.rotation.x)*Math.min(1,dt*14);});
+ // head gestures while talking: little nods
+ if(f.talk>0)B.head.rotation.x+=Math.sin(u.t*5.3)*.025+Math.sin(u.t*2.1)*.02;
+ B.head.rotation.z+=v.smirk*.04-v.lookUp*.05;
 }
 function lookAt(g,x,z,on,dt){const u=g.userData;let a=0;if(on){a=Math.atan2(x-g.position.x,z-g.position.z)-g.rotation.y;a=Math.atan2(Math.sin(a),Math.cos(a));a=Math.max(-1.1,Math.min(1.1,a));}u.look=a*.75;u.eyeYaw=Math.max(-.4,Math.min(.4,(a-(u.headYaw||0))*.9));}
 function turn(o,a,dt){let d=a-o.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));o.rotation.y+=d*Math.min(1,dt*10);}
@@ -453,10 +546,10 @@ function turn(o,a,dt){let d=a-o.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d))
 const playerLook={id:'player',pose:'player',eyes:'#3a6a4a',hair:'#7a3c1c',hairVol:.016,shirt:'#3f6e8c',pants:'#3a3446',boots:'#3a2618',apron:'#6e4226',goggles:1,pouch:1};
 let player=null,ghost=null;
 const NPC=[
- {id:'mira',name:'Mira',role:'Baker',look:{id:'mira',pose:'mira',eyes:'#3a2214',hair:'#1e140e',kerchief:'#efe6d4',bun:1,shirt:'#b85a4c',dress:'#7a3a36',apron:'#efe6d4',pants:'#7a3a36',boots:'#4a2e1e'},sched:[[6,'bakery'],[11,'market'],[15,'bakery'],[20,'mirahome']],off:[.6,0]},
- {id:'tobias',name:'Old Tobias',role:'Bellringer',look:{id:'tobias',pose:'tobias',eyes:'#4a6a7a',hair:'#e4e2da',shirt:'#c8c0b0',vest:'#3e4a56',pants:'#4a4038',boots:'#2a2018',cane:1},sched:[[6,'bench'],[12,'tavern'],[17,'bench']],off:[-1,.4]},
- {id:'hensley',name:'Mayor Hensley',role:'Mayor',look:{id:'hensley',pose:'hensley',eyes:'#3a3a5a',hair:'#3e3838',shirt:'#24243a',coat:1,cravat:1,pants:'#1e1e26',boots:'#121214',hat:'top'},sched:[[6,'henhome'],[10,'hall'],[18,'tavern'],[22,'henhome']],off:[1,-.5]},
- {id:'wren',name:'Wren',role:'Village child',look:{id:'wren',pose:'wren',eyes:'#4a3020',hair:'#3a2214',pigtails:1,shirt:'#d8b040',pinafore:'#4a6a8a',pants:'#5a5a6a',boots:'#5a3a22'},sched:[[6,'wrenhome'],[7,'well'],[12,'orchard'],[19,'towerside'],[23,'wrenhome']],off:[0,.6]},
+ {id:'mira',name:'Mira',role:'Baker',look:{id:'mira',pose:'mira',mood:'warm',eyes:'#3a2214',hair:'#1e140e',kerchief:'#efe6d4',bun:1,shirt:'#b85a4c',dress:'#7a3a36',apron:'#efe6d4',pants:'#7a3a36',boots:'#4a2e1e'},sched:[[6,'bakery'],[11,'market'],[15,'bakery'],[20,'mirahome']],off:[.6,0]},
+ {id:'tobias',name:'Old Tobias',role:'Bellringer',look:{id:'tobias',pose:'tobias',mood:'tired',eyes:'#4a6a7a',hair:'#e4e2da',shirt:'#c8c0b0',vest:'#3e4a56',pants:'#4a4038',boots:'#2a2018',cane:1},sched:[[6,'bench'],[12,'tavern'],[17,'bench']],off:[-1,.4]},
+ {id:'hensley',name:'Mayor Hensley',role:'Mayor',look:{id:'hensley',pose:'hensley',mood:'smug',eyes:'#3a3a5a',hair:'#3e3838',shirt:'#24243a',coat:1,cravat:1,pants:'#1e1e26',boots:'#121214',hat:'top'},sched:[[6,'henhome'],[10,'hall'],[18,'tavern'],[22,'henhome']],off:[1,-.5]},
+ {id:'wren',name:'Wren',role:'Village child',look:{id:'wren',pose:'wren',mood:'sly',eyes:'#4a3020',hair:'#3a2214',pigtails:1,shirt:'#d8b040',pinafore:'#4a6a8a',pants:'#5a5a6a',boots:'#5a3a22'},sched:[[6,'wrenhome'],[7,'well'],[12,'orchard'],[19,'towerside'],[23,'wrenhome']],off:[0,.6]},
 ];
 function buildPeople(){
  player=person(playerLook);
@@ -493,8 +586,8 @@ function toast(t){tq.push(t);if(!tBusy)nextToast();}
 function nextToast(){const el=$('toast'),t=tq.shift();if(!t){tBusy=false;return;}tBusy=true;el.textContent=t;el.classList.add('on');setTimeout(()=>{el.classList.remove('on');setTimeout(nextToast,450);},2700);}
 function addClue(id){if(S.clues.includes(id))return;S.clues.push(id);const c=CLUES[id];toast((c.mem?'New memory: ':'New clue: ')+c.t);chime();}
 let D=null;
-function say(who,pages,after){D={who,pages:pages.filter(Boolean),i:0,n:0,after};$('dlg').hidden=false;$('who').textContent=who;$('say').textContent='';$('prompt').hidden=true;blip(520,.04);}
-function advance(){const pg=D.pages[D.i];if(D.n<pg.length){D.n=pg.length;$('say').textContent=pg;return;}D.i++;D.n=0;$('say').textContent='';if(D.i>=D.pages.length){$('dlg').hidden=true;const a=D.after;D=null;if(a)a();}else blip(600,.03);}
+function say(who,pages,after){const moods=[];pages=pages.filter(Boolean).map(t=>{const m=/^\{(\w+)\}\s*/.exec(t);moods.push(m?m[1]:null);return m?t.slice(m[0].length):t;});D={who,pages,moods,i:0,n:0,after};$('dlg').hidden=false;$('who').textContent=who;$('say').textContent='';$('prompt').hidden=true;blip(520,.04);}
+function advance(){const pg=D.pages[D.i];if(D.n<pg.length){D.n=pg.length;$('say').textContent=pg;return;}D.i++;D.n=0;$('say').textContent='';if(D.i>=D.pages.length){if(D.npc)D.npc.g.userData.face.mood=null;$('dlg').hidden=true;const a=D.after;D=null;if(a)a();}else blip(600,.03);}
 let cardOpen=false;
 function card(t,p,s,btn){const c=$('card');$('cardT').textContent=t;$('cardP').textContent=p;$('cardS').textContent=s||'';$('cardB').hidden=!btn;c.hidden=false;requestAnimationFrame(()=>requestAnimationFrame(()=>c.style.opacity=1));cardOpen=true;}
 function closeCard(){const c=$('card');c.style.opacity=0;setTimeout(()=>{if(!cardOpen)c.hidden=true;},1000);cardOpen=false;}
@@ -512,29 +605,29 @@ const labs=NPC.map(()=>{const d=document.createElement('div');d.className='lab';
 function lines(n){
  const h=S.h,sp=n.sched[slotOf(n)][1],m=id=>S.clues.includes(id);
  if(n.id==='mira'){
-  if(sp==='bakery'&&h<11)return{p:["Morning, apprentice! The bread's still warm.","Strange... I could swear I pulled this exact loaf out of the oven yesterday."]};
-  if(sp==='market')return{p:["Master Aldous bought a honey bun from me every noon, regular as clockwork.","Then one night he simply vanished. The tower clock stopped that same hour. 11:59. It hasn't moved since."],clue:'aldous'};
-  if(sp==='bakery')return{p:["Flour, flour, everywhere. If you see Wren, tell her to stop pinching my currants."]};
-  return{p:["It's late, dear. Doesn't the night feel... thin to you? Like paper held up to a candle."]};
+  if(sp==='bakery'&&h<11)return{p:["{happy}Morning, apprentice! The bread's still warm.","{thinking}Strange... I could swear I pulled this exact loaf out of the oven yesterday."]};
+  if(sp==='market')return{p:["{warm}Master Aldous bought a honey bun from me every noon, regular as clockwork.","{sad}Then one night he simply vanished. The tower clock stopped that same hour. 11:59. It hasn't moved since."],clue:'aldous'};
+  if(sp==='bakery')return{p:["{laugh}Flour, flour, everywhere. If you see Wren, tell her to stop pinching my currants."]};
+  return{p:["{worried}It's late, dear. Doesn't the night feel... thin to you? Like paper held up to a candle."]};
  }
  if(n.id==='tobias'){
-  if(sp==='tavern')return{p:["*hic* Fifty years I rang that bell, and now the Mayor won't let me near it.","Keeps the only key on his belt, he does. Not even me! Not even ME."],clue:'key'};
-  if(h<12)return{p:["Twelve tolls for midnight, apprentice. Never more, never less. That's the rule of bells."]};
-  return{p:["Listen close. Last night I counted the tolls...","Thirteen. THIRTEEN. A bell can't ring a toll that isn't there.","...Why do I feel like I've told you this before?"],clue:'thirteen'};
+  if(sp==='tavern')return{p:["{drunk}*hic* Fifty years I rang that bell, and now the Mayor won't let me near it.","{angry}Keeps the only key on his belt, he does. Not even me! Not even ME."],clue:'key'};
+  if(h<12)return{p:["{stern}Twelve tolls for midnight, apprentice. Never more, never less. That's the rule of bells."]};
+  return{p:["{worried}Listen close. Last night I counted the tolls...","{scared}Thirteen. THIRTEEN. A bell can't ring a toll that isn't there.","{thinking}...Why do I feel like I've told you this before?"],clue:'thirteen'};
  }
  if(n.id==='hensley'){
   if(sp==='hall'){
-   if(S.key)return{p:["You have the key. Do what Aldous asked of you. And be careful, apprentice."]};
-   if(m('thirteen'))return{p:["Thirteen tolls? Tobias told you that?","...","Aldous gave me this key the night he left. He said: 'When the bell rings wrong, give it to my apprentice.'","I thought he was raving. Here. Take it."],act:()=>{S.key=true;toast('Received: tower key. It will not survive midnight.');chime();}};
-   return{p:["The tower is closed, apprentice. By order of the Mayor.","That's me. I'm the Mayor."]};
+   if(S.key)return{p:["{worried}You have the key. Do what Aldous asked of you. And be careful, apprentice."]};
+   if(m('thirteen'))return{p:["{surprise}Thirteen tolls? Tobias told you that?","{worried}...","{sad}Aldous gave me this key the night he left. He said: 'When the bell rings wrong, give it to my apprentice.'","{tired}I thought he was raving. Here. Take it."],act:()=>{S.key=true;toast('Received: tower key. It will not survive midnight.');chime();}};
+   return{p:["{stern}The tower is closed, apprentice. By order of the Mayor.","{smug}That's me. I'm the Mayor."]};
   }
-  if(sp==='tavern')return{p:["A toast! To another perfectly ordinary day in Hollowmere!",m('thirteen')&&!S.key?"...Did you say something about the bell? Come and see me at the town hall. Tomorrow. Er... today.":"Same as yesterday. Same as tomorrow. Ha!"]};
-  return{p:["Not now, apprentice. I'm composing a very important speech."]};
+  if(sp==='tavern')return{p:["{laugh}A toast! To another perfectly ordinary day in Hollowmere!",m('thirteen')&&!S.key?"{surprise}...Did you say something about the bell? Come and see me at the town hall. Tomorrow. Er... today.":"{happy}Same as yesterday. Same as tomorrow. Ha!"]};
+  return{p:["{stern}Not now, apprentice. I'm composing a very important speech."]};
  }
- if(sp==='well')return{p:["I dropped a coin in the well and it fell UP.","Don't tell anyone. Especially not the Mayor."]};
- if(sp==='orchard')return{p:["Have you noticed? In the afternoon the shadows here point the wrong way.","Grown-ups never notice anything."]};
- if(sp==='towerside')return{p:["Every night at eleven, someone climbs the tower. I hear the steps on the stairs.","But nobody's ever there. Spooky, right?"],clue:'steps'};
- return{p:["Shh! I'm supposed to be asleep."]};
+ if(sp==='well')return{p:["{excited}I dropped a coin in the well and it fell UP.","{sly}Don't tell anyone. Especially not the Mayor."]};
+ if(sp==='orchard')return{p:["{thinking}Have you noticed? In the afternoon the shadows here point the wrong way.","{smug}Grown-ups never notice anything."]};
+ if(sp==='towerside')return{p:["{scared}Every night at eleven, someone climbs the tower. I hear the steps on the stairs.","{excited}But nobody's ever there. Spooky, right?"],clue:'steps'};
+ return{p:["{sly}Shh! I'm supposed to be asleep."]};
 }
 function talk(n){
  const r=lines(n),sl=slotOf(n),a=S.seen[n.id]||(S.seen[n.id]=[]);let upd=false;
@@ -713,7 +806,7 @@ function update(dt,t){
  if(S.phase==='title'){titleA+=dt*.05;cam.position.set(Math.sin(titleA)*36,13,Math.cos(titleA)*36);lookT.set(0,9,0);cam.lookAt(lookT);}
  else if(D&&D.npc){const n=D.npc,gp=n.g.position;let vx=p.x-gp.x,vz=p.z-gp.z;const l=Math.hypot(vx,vz)||1;vx/=l;vz/=l;camP.set(p.x+vx*1.15+vz*.7,(n.eye+player.userData.eyeY)/2+.12,p.z+vz*1.15-vx*.7);tmpL.set(gp.x,n.eye-.1*(n.look.scale||1),gp.z);keyL.target.position.set(gp.x,n.eye,gp.z);rimL.target.position.copy(keyL.target.position);keyL.position.set(gp.x+vx*.85-vz*.45,n.eye+.22,gp.z+vz*.85+vx*.45);rimL.position.set(gp.x-vx*.7+vz*.5,n.eye+.35,gp.z-vz*.7-vx*.5);cam.position.lerp(camP,1-Math.exp(-dt*5));lookT.lerp(tmpL,1-Math.exp(-dt*6));cam.lookAt(lookT);}
  else{const pit=.36;let dist=8.5;for(;dist>3;dist-=.5){const cx=p.x+Math.sin(yaw)*Math.cos(pit)*dist,cz=p.z+Math.cos(yaw)*Math.cos(pit)*dist;if(!inSolid(cx,cz))break;}camP.set(p.x+Math.sin(yaw)*Math.cos(pit)*dist,1.3+Math.sin(pit)*dist,p.z+Math.cos(yaw)*Math.cos(pit)*dist);cam.position.lerp(camP,1-Math.exp(-dt*7));lookT.lerp(camT,1-Math.exp(-dt*10));cam.lookAt(lookT);}
- {const rq=D&&D.npc?600:340;if(rq!==RES){RES=rq;resize();}const f=D&&D.npc?17:50;keyL.intensity+=((D&&D.npc?.8:0)-keyL.intensity)*Math.min(1,dt*4);rimL.intensity+=((D&&D.npc?1.2:0)-rimL.intensity)*Math.min(1,dt*4);if(Math.abs(cam.fov-f)>.05){cam.fov+=(f-cam.fov)*Math.min(1,dt*5);cam.updateProjectionMatrix();}}
+ {const rq=D&&D.npc?600:340;if(rq!==RES){RES=rq;resize();}const f=D&&D.npc?17:50;keyL.intensity+=((D&&D.npc?.6:0)-keyL.intensity)*Math.min(1,dt*4);rimL.intensity+=((D&&D.npc?1.2:0)-rimL.intensity)*Math.min(1,dt*4);if(Math.abs(cam.fov-f)>.05){cam.fov+=(f-cam.fov)*Math.min(1,dt*5);cam.updateProjectionMatrix();}}
  // toll sequence
  flash=0;
  if(S.phase==='toll'){
@@ -745,7 +838,7 @@ function update(dt,t){
   if(tmpV.z>1){el.hidden=true;return;}
   el.hidden=false;el.textContent=(S.seen[n.id]||[]).length?n.name:'?';el.style.transform=`translate(${(tmpV.x*.5+.5)*innerWidth}px,${(-tmpV.y*.5+.5)*innerHeight}px) translate(-50%,-100%)`;el.style.opacity=Math.max(0,Math.min(1,(15-d)/4));});
  // dialogue typewriter
- if(D){const pg=D.pages[D.i];if(D.n<pg.length){const b=D.n|0;D.n=Math.min(pg.length,D.n+dt*48);if((D.n|0)!==b){$('say').textContent=pg.slice(0,D.n|0);if(D.npc)D.npc.g.userData.face.talk=.12;if((D.n|0)%4===0)blip(760+Math.random()*120,.015,.03);}}}
+ if(D){const pg=D.pages[D.i];if(D.n<pg.length){const b=D.n|0;D.n=Math.min(pg.length,D.n+dt*48);if((D.n|0)!==b){$('say').textContent=pg.slice(0,D.n|0);if(D.npc){const fc=D.npc.g.userData.face,ch=pg[(D.n|0)-1];fc.talk=.12;fc.ch=ch;fc.mood=D.moods[D.i];if(ch==='!'||(ch>='A'&&ch<='Z'&&pg[D.n|0]>='A'&&pg[D.n|0]<='Z'))fc.emph=1;}if((D.n|0)%4===0)blip(760+Math.random()*120,.015,.03);}}}
  // HUD
  if(S.phase!=='title'){
   const hh=Math.min(S.h,24);$('clock').textContent=fmt(hh===24?0:hh);$('clock').className=hh>=23?'late':'';
