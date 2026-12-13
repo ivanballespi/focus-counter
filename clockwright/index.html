@@ -177,7 +177,7 @@ void main(){
  vec3 g=br(vec2(2.,0.))+br(vec2(-2.,0.))+br(vec2(0.,2.))+br(vec2(0.,-2.))+br(vec2(4.,3.))+br(vec2(-4.,-3.))+br(vec2(3.,-4.))+br(vec2(-3.,4.));
  c+=g*.26;
  vec3 p=texture2D(tP,v).rgb;
- c=max(c,p*.74-.05);
+ c=max(c,p*.6-.08);
  c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,sat);
  vec2 q=v-.5;c*=1.-dot(q,q)*.65;
  c=mix(c,vec3(1.,.97,.9),flash);
@@ -1413,7 +1413,7 @@ mkRoom('farm',{w:8,d:6,h:3,wall:'#e8d8bc',wins:[['L',-.5],['R',.6],['B',-2.2],['
   {const p=pc(r,0,0,0);cyl(.22,.2,.12,10,L({color:'#b8946c'}),1.4,.85,.2,r.g);for(let i=0;i<7;i++){const e=new T.Mesh(new T.SphereGeometry(.05,8,6),L({color:'#f4ecdc'}));e.scale.y=1.3;e.position.set(1.4+Math.cos(i)*.1,.94,.2+Math.sin(i)*.1);(r.eggs||(r.eggs=new T.Group(),r.g.add(r.eggs),r.eggs)).add(e);}}
   {const p=pc(r,w/2-.5,-1.6,0);cyl(.18,.22,.9,10,L({map:woodT,color:'#b89070'}),0,.45,0,p);cyl(.02,.02,.6,5,woodLM,0,1.1,0,p);solc(r,w/2-.5,-1.6,.3);}
   for(const [x,z] of[[-w/2+.5,1.8],[-w/2+.5,1.1]])sack(r,x,z);shelf(r,w/2-.22,1,-Math.PI/2,1.6,1.8,'jars');herbs(r,-.5,-1);herbs(r,1.5,-1.2);
-  {const h=new T.Mesh(new T.SphereGeometry(.18,8,6),L({color:'#a8584a'}));h.scale.set(1,1.6,.9);h.position.set(.4,r.h-.6,-1.6);r.g.add(h);}
+  {const h=new T.Mesh(new T.SphereGeometry(.18,8,6),L({color:'#a8584a'}));h.scale.set(1,1.6,.9);h.position.set(.4,r.h-.6,-1.6);r.g.add(h);r.ham=keep(h);}
   bed(r,-w/2+.65,-.4,0,.9,1.7,'#8a9a5a');hanging(r,.6,.3,'lantern');rug(r,.6,.3,0,3.4,2,'#8a5a3a');
   rt(r,w/2-.5,-1.6,1.4,'the butter churn',["Half-churned. Pip was meant to finish it yesterday. And the day before."]);}});
 
@@ -1611,7 +1611,7 @@ function tailGeo(pts,r0,r1,col){const cv=new T.CatmullRomCurve3(pts.map(p=>new T
  return sculpt([[g,(x,y,z)=>col(x,y,z,g),null]]);}
 function beast(body,leg,tail,tailAt){const g=new T.Group();scene.add(g);const b=new T.Mesh(body,vcM);b.castShadow=true;g.add(b);
  const lm=L({vertexColors:true});
- const lg=sculpt([[new T.CylinderGeometry(leg.r1,leg.r0,leg.lh,8),(x,y,z)=>{const t=(y+leg.lh)/leg.lh;return mixc(hx(leg.paw),hx(leg.col),Math.min(1,Math.max(0,(t-.08)*5)));},MX(0,-leg.lh/2,0)],[blob(8,6),leg.paw,MX(0,-leg.lh+.012,.012,leg.r0*1.25,leg.r0*.8,leg.r0*1.6)]]);
+ const lg=sculpt([[new T.CylinderGeometry(leg.r1,leg.r0,leg.lh,8),(x,y,z)=>{const t=(y+leg.lh)/leg.lh;return mixc(hx(leg.paw),hx(leg.col),Math.min(1,Math.max(0,(t-.05)*14)));},MX(0,-leg.lh/2,0)],[blob(8,6),leg.paw,MX(0,-leg.lh+.012,.012,leg.r0*1.25,leg.r0*.8,leg.r0*1.6)]]);
  g.userData.legs=leg.pos.map(([x,z])=>{const l=new T.Mesh(lg,lm);l.position.set(x,leg.lh,z);l.castShadow=true;g.add(l);return l;});
  if(tail){const t=new T.Mesh(tail,vcM);t.position.set(...tailAt);b.add(t);g.userData.tail=t;}g.userData.body=b;return g;}
 const CO=hx('#d8843a'),CS=hx('#8e4416'),CW=hx('#f4e6d0');
@@ -1713,7 +1713,7 @@ function updLife(dt,t){
  if(POT.st==='shelf'&&!S.potSaved){potFX.g.rotation.z=h>=10.3&&h<11?Math.sin(t*9)*.09*Math.min(1,(h-10.3)*3):0;if(h>=11){POT.st='fall';POT.ft=0;}}
  if(POT.st==='fall'){POT.ft+=dt;potFX.g.position.y=potFX.p0.y-4.9*POT.ft*POT.ft;potFX.g.rotation.x+=dt*5;if(potFX.g.position.y<=.1){POT.st='broken';potFX.g.visible=false;potFX.shards.forEach(s=>s.visible=true);crash(outV(potFX.ground.x,potFX.ground.z,40));if(outNear(potFX.ground.x,potFX.ground.z,30))witness('pot');}}
  // rooster at half past six
- if(play&&lastH<6.5&&h>=6.5){rooster(room?.25:.8);witness('rooster');}lastH=h;
+ if(play&&lastH<CROW&&h>=CROW&&!S.sab.rooster){rooster(room?.25:outV(ROOST.x,ROOST.z,70)*.9+.15);witness('rooster');}lastH=h;
  // witnessing the rhythm of the day
  if(play&&!D){const sil=npcBy('silas'),sk=sil.sched[slotOf(sil)][1];
   if(sk==='@lampsOff'&&outNear(sil.g.position.x,sil.g.position.z,25))witness('lampsoff');
@@ -1730,13 +1730,13 @@ function updLife(dt,t){
  hens.forEach((c,i)=>{c.t-=dt;let sp=0;const dpl=room?99:Math.hypot(pp.x-c.x,pp.z-c.z);
   if(nightish){const dx=coopP.x-c.x,dz=coopP.z-c.z,d=Math.hypot(dx,dz);if(d>.3){c.h=Math.atan2(dx,dz);sp=.8;}else{c.hid=1;c.loose=false;}}
   else{if(c.hid){c.hid=0;c.x=coopP.x;c.z=coopP.z;}
-   if(dpl<1.7){c.h=Math.atan2(c.x-pp.x,c.z-pp.z);sp=2.4;if(Math.random()<dt*2)cluck(outV(c.x,c.z,15));}
+   if(dpl<(pRun?3.8:1.7)){c.h=Math.atan2(c.x-pp.x,c.z-pp.z)+Math.sin(t*3+i)*.4;sp=pRun?3.4:2.4;c.fl=.5;if(Math.random()<dt*(pRun?5:2))cluck(outV(c.x,c.z,15));if(pRun&&Math.random()<dt*2)flutter(outV(c.x,c.z,12)*.5);}
    else{if(c.t<0){c.m=Math.random()<.5?0:1;c.t=.8+Math.random()*2.2;if(c.m===0)c.h+=(Math.random()-.5)*2.5;}sp=c.m===0?.55:0;if(Math.random()<dt*.04)cluck(outV(c.x,c.z,18)*.6);}
    if(c.loose){const ot=npcBy('otto').g.position;if(!npcBy('otto').inRoom&&Math.hypot(ot.x-c.x,ot.z-c.z)<1.8){c.h=Math.atan2(c.x-ot.x,c.z-ot.z);sp=2.2;}else if(sp&&sp<1)sp=1;if(Math.hypot(c.x,c.z)>40)c.h=Math.atan2(-c.x,-c.z);}
    else{const dy=Math.hypot(c.x-yard.x,c.z-yard.z);if(dy>yard.r)c.h=Math.atan2(yard.x-c.x,yard.z-c.z);}}
   c.x+=Math.sin(c.h)*sp*dt;c.z+=Math.cos(c.h)*sp*dt;if(c.loose)collide(c,.2);
   const pk=c.m===1&&sp===0?Math.abs(Math.sin(t*12+i))*.7:0;
-  dummy.position.set(c.x,sp?Math.abs(Math.sin(t*14+i))*.03:0,c.z);dummy.rotation.set(pk,c.h,0);dummy.scale.setScalar(c.hid?0:1);dummy.updateMatrix();HENS.setMatrixAt(i,dummy.matrix);});
+  c.fl=Math.max(0,(c.fl||0)-dt);dummy.position.set(c.x,c.fl>0?Math.abs(Math.sin(t*16+i))*.16:sp?Math.abs(Math.sin(t*14+i))*.03:0,c.z);dummy.rotation.set(pk-(c.fl>0?.35:0),c.h,c.fl>0?Math.sin(t*30+i)*.15:0);dummy.scale.setScalar(c.hid?0:1);dummy.updateMatrix();HENS.setMatrixAt(i,dummy.matrix);});
  HENS.instanceMatrix.needsUpdate=true;
  // pigeons on the square: they scatter when you come close and roost on the tower at night
  const runners=NPC.filter(n=>n.rk&&ROUTES[n.rk]&&ROUTES[n.rk].run&&!n.inRoom).map(n=>n.g.position);
@@ -1757,10 +1757,17 @@ function updLife(dt,t){
  PIGB.instanceMatrix.needsUpdate=PIGL.instanceMatrix.needsUpdate=PIGR.instanceMatrix.needsUpdate=true;
  // the cat keeps its own schedule; the dog follows Otto
  {let k=0;CAT.sched.forEach((s,i)=>{if(h>=s[0])k=i;});const [,sk,off]=CAT.sched[k],s=spots[sk];const tx=s.x+off,tz=s.z+(sk==='market'?.8:.4);
-  const mv=beastMove(CAT,tx,tz,dt,CAT.sp,true);}
+  if(S.carry!=='cat'){const dc=room?99:Math.hypot(pp.x-cat.position.x,pp.z-cat.position.z);if(pRun&&dc<4){const a=Math.atan2(cat.position.x-pp.x,cat.position.z-pp.z);beastMove(CAT,cat.position.x+Math.sin(a)*3,cat.position.z+Math.cos(a)*3,dt,4.5,false);}else beastMove(CAT,tx,tz,dt,CAT.sp,true);}}
  {const ot=npcBy('otto');let tx,tz;if(ot.inRoom){const s=spots[ot.inRoom]||spots.farm;tx=s.x+.8;tz=s.z+.6;}else{const g=ot.g;tx=g.position.x-Math.sin(g.rotation.y)*1.3+Math.cos(g.rotation.y)*.6;tz=g.position.z-Math.cos(g.rotation.y)*1.3-Math.sin(g.rotation.y)*.6;}
+  let sp=DOG.sp,idle=!!ot.inRoom||nightish;const dp=Math.hypot(dogOut.x-dog.position.x,dogOut.z-dog.position.z)*.6;
+  if(S.dogFed&&!nightish){const dx=dog.position.x-dogOut.x,dz=dog.position.z-dogOut.z,d=Math.hypot(dx,dz)||1;if(d>1.7){tx=dogOut.x+dx/d*1.4;tz=dogOut.z+dz/d*1.4;}else{tx=dog.position.x;tz=dog.position.z;}sp=pRun?6.5:3.8;idle=!!room;}
+  else if(play&&!room&&!nightish&&h>=7&&(!ot.inRoom||ot.inRoom==='farm')&&dp<9&&Math.hypot(pp.x-yard.x,pp.z-yard.z)<yard.r+7){
+   const dx=dog.position.x-pp.x,dz=dog.position.z-pp.z,d=Math.hypot(dx,dz)||1;tx=pp.x+dx/d*1.3;tz=pp.z+dz/d*1.3;sp=5;idle=false;S.dogAlarm=1.5;
+   if(dogBarkT<=0){dogBarkT=.55+Math.random()*.3;bark(1);}if(!dogWarned){dogWarned=true;toast("Biscuit is barking at you. Otto will hear.");}}
+  else dogWarned=false;
   if(Math.hypot(tx-dog.position.x,tz-dog.position.z)>40){dog.position.set(tx,0,tz);}
-  beastMove(DOG,tx,tz,dt,DOG.sp,!!ot.inRoom||nightish);if(play&&!room&&Math.random()<dt*.03)bark(outV(dog.position.x,dog.position.z,25)*.7);}
+  beastMove(DOG,tx,tz,dt,sp,idle);if(play&&!room&&!S.dogFed&&Math.random()<dt*.03)bark(outV(dog.position.x,dog.position.z,25)*.7);}
+ updBeasts2(dt,t,h,play,nightish,pp);
 }
 function lifeReset(){potReset();S.potSaved=false;lastH=S.h;}
 
@@ -1895,9 +1902,67 @@ const DRIFT=[null,null,"There's a crack in the tower stone that wasn't there yes
 let millK=1;
 function drift(){const L_=S.loop;IVY.count=Math.min(IVN,L_<2?0:110+(L_-2)*130);cracks.forEach((c,i)=>c.visible=L_>=2+i);lamps[1].broken=L_>=3;lamps[5]&&(lamps[5].broken=L_>=6);
  postM.uniforms.sat.value=1-Math.min(.32,Math.max(0,L_-4)*.07);millK=Math.max(.35,1-Math.max(0,L_-5)*.15);}
+/* ---------- animals you can use: Biscuit the dog, Marmalade the cat, Otto's rooster ---------- */
+Object.assign(ITEMS,{ham:{t:"Otto's ham",d:"A smoked ham from the hook over Otto's table. Biscuit would sell his soul for it.",owner:'otto',me:'took my ham',other:"stole Otto's ham"}});
+Object.assign(CLUES,{sleep:{t:'Otto talks in his sleep',d:'"I won\'t tell, Aldous... I never saw who carried the lantern up the tower with you... never saw..." (Otto, oversleeping without his rooster)',mem:1}});
+{const r=INT.farm;if(r.ham){item(r,'ham',r.ham,.4,-1.6,1.3,'the ham',["A whole smoked ham. You unhook it and wrap it in your coat. It smells wonderful."]);things.push(r.things[r.things.length-1]);}}
+S.dogFed=false;S.carry=null;S.dogAlarm=0;let dogBarkT=0,dogWarned=false,dogOut={x:0,z:0};
+// Biscuit: guards the farmyard; barking brings Otto. Feed him and he is yours for the day.
+const _watch0=watchers;
+watchers=function(){const w=_watch0(),ot=npcBy('otto');
+ if(S.dogAlarm>0&&!room&&!w.includes(ot)&&(!ot.inRoom||ot.inRoom==='farm')&&!(S.h>=21||S.h<6.1)){if(!S.seen.otto)S.seen.otto=[];w.push(ot);}
+ return w;};
+things.push({get x(){return dog.position.x;},get z(){return dog.position.z;},r:1.3,label:'Biscuit, the farm dog',
+ get verb(){return has('ham')&&!S.dogFed?'Feed the ham to':'Pet';},
+ use:()=>{if(has('ham')&&!S.dogFed){S.inv=S.inv.filter(i=>i!=='ham');S.dogFed=true;S.dogAlarm=0;return say('Biscuit',["{happy}He swallows the ham nearly whole, then looks up at you as if you hung the moon.","He is your dog now, until midnight. He won't bark at you again today."]);}
+  if(S.dogFed)return say('Biscuit',["{happy}He leans his whole weight against your legs and thumps his tail on the cobbles."]);
+  if(S.h>=20.5||S.h<6)return say('Biscuit',["{tired}He opens one eye, sighs, and goes back to sleep."]);
+  say('Biscuit',["{angry}He bares his teeth and growls, low. He doesn't know you. Not today, not any day.","{thinking}A dog that size can be bought, though. Everyone knows the way to a dog's heart."]);}});
+// Marmalade: Mira's cat, and the best excuse in Hollowmere
+const _enter0=tryEnter;
+tryEnter=function(id){const o=OWNER[id],n=o&&npcBy(o);
+ if(S.carry==='cat'&&n&&n.inRoom===id&&(S.grudge[o]||(S.infamy&&o!=='wren'))){
+  if(o==='mira')return say('Mira',["{surprise}Marmalade! You found her! I've been worried sick!","{happy}Oh, come in, come in. Whatever I said before, forget it."],()=>{delete S.grudge.mira;S.carry=null;cat.visible=true;cat.position.set(spots.mirahome.x,0,spots.mirahome.z);toast('Mira takes Marmalade. All is forgiven.');enterRoom(id);});
+  return say(n.name,["{surprise}Is that Mira's cat? What are you doing with Mira's cat?","{stern}...Fine. Bring her in before she runs off again. But I've got my eye on you."],()=>enterRoom(id));}
+ return _enter0(id);};
+things.push({get x(){return cat.position.x;},get z(){return cat.position.z;},r:1.1,label:"Marmalade, Mira's cat",get verb(){return 'Pick up';},hide:()=>!!S.carry,
+ use:()=>{S.carry='cat';S.carryT=S.h;cat.visible=false;purr(.6);toast("You're carrying Marmalade. Locked doors open for a lost cat. (G to put her down)");}});
+function dropCat(why){if(S.carry!=='cat')return;S.carry=null;cat.visible=true;const p=room?dogOut:player.position;cat.position.set(p.x+.6,0,p.z+.6);if(why)toast(why);}
+addEventListener('keydown',e=>{if(e.key.toLowerCase()==='g'&&S.phase==='play'&&!D&&S.carry==='cat'){if(room)return toast("Not in here. She'd hide under the furniture.");dropCat('You set Marmalade down. She stalks off, offended.');}});
+function purr(v){if(!amb)return;for(let i=0;i<10;i++)burst(120,'lowpass',v*.05,.06,i*.07);}
+// the rooster: on the woodpile, crows at a quarter to seven and wakes Otto
+const ROOST={x:yard.x+2.2,z:yard.z+2.5};
+const roosterG=new T.Group();roosterG.position.set(ROOST.x,.3,ROOST.z);roosterG.rotation.y=.6;scene.add(roosterG);
+{const body=new T.Mesh(henGeoOf('#c8562a','#6a2410','#16302a','#e0a048'),L({vertexColors:true}));body.scale.setScalar(1.4);body.castShadow=true;roosterG.add(body);roosterG.userData.body=body;
+ const RT=hx('#16302a'),RG=hx('#2a6a4a');
+ for(let k=0;k<5;k++){const a=(k-2)*.22,t=new T.Mesh(tailGeo([[0,0,0],[a*.1,.12,-.06],[a*.25,.2,-.18],[a*.35,.16,-.3],[a*.38,.06,-.34]],.018,.006,(x,y,z)=>mixc(RT,RG,Math.max(0,Math.sin(z*40+k)*.5+.3))),vcM);t.position.set(0,.5,-.2);t.castShadow=true;roosterG.add(t);}
+ const comb=new T.Mesh(new T.SphereGeometry(.05,8,6),L({color:'#d81e26'}));comb.scale.set(.35,1,1.6);comb.position.set(0,.8,.24);roosterG.add(comb);
+ const sack=new T.Mesh(blob(12,9,v=>{if(v.y>.4){v.x*=.6;v.z*=.6;}if(v.y<-.6)v.y=-.6;}),L({map:plankT,color:'#b89a6a'}));sack.scale.set(.32,.45,.3);sack.position.y=.27;sack.visible=false;roosterG.add(sack);roosterG.userData.sack=sack;}
+const CROW=6.75;
+things.push({x:ROOST.x,z:ROOST.z,r:1.4,label:"Otto's rooster",get verb(){return S.sab.rooster?'Look at':'Throw a sack over';},
+ use:()=>{if(S.sab.rooster)return say('Rooster',["A sack on the woodpile, gurgling indignantly. Otto sleeps on."]);
+  if(S.h>=CROW&&S.h<20.5)return say('Rooster',["{thinking}He's already crowed. The whole farm is awake. Tomorrow, if you're quick, before a quarter to seven..."]);
+  S.sab.rooster=true;crime('otto','put a sack on my rooster',"put a sack over Otto's rooster");flutter(.5);
+  say('Rooster',["You throw a feed sack over the rooster. A muffled, outraged gurgle. Then nothing.","Without his rooster, Otto will sleep the morning away."]);}});
+{const _ov=OVR.otto;OVR.otto=h=>S.sab.rooster&&h>=6&&h<9.5?'farm':_ov(h);}
+{const _l=LINES3.otto;LINES3.otto=(sp,h,m)=>{
+  if(S.sab.rooster&&sp==='farm'&&h<9.5)return{p:["{tired}Mmmh... no rooster... still dark... five more minutes...","{tired}(He mumbles in his sleep.) I won't tell, Aldous... never saw who carried the lantern up with you... never saw...","{tired}(He snores. The farm is wide open around him.)"],clue:'sleep'};
+  if(S.dogFed&&!S.grudge.otto&&Math.hypot(dog.position.x-player.position.x,dog.position.z-player.position.z)<4)return{p:["{surprise}Biscuit! What are you doing following the apprentice about?","{thinking}Traitor. What did they feed you, eh?"]};
+  return _l(sp,h,m);};}
+EVT.rooster.t='06:45';
+function updBeasts2(dt,t,h,play,nightish,pp){
+ if(!room)dogOut={x:pp.x,z:pp.z};
+ S.dogAlarm=Math.max(0,S.dogAlarm-dt);dogBarkT-=dt;
+ if(S.carry==='cat'&&S.h-S.carryT>1.5&&!room)dropCat('Marmalade wriggles out of your arms and leaps down.');
+ // rooster
+ const rb=roosterG.userData.body,sk=roosterG.userData.sack,muff=!!S.sab.rooster;sk.visible=muff;roosterG.children.forEach(c=>{if(c!==sk)c.visible=!muff;});
+ const cr=!muff&&h>=CROW&&h<CROW+.06?Math.sin((h-CROW)/.06*Math.PI*3):0;
+ roosterG.rotation.x=-Math.abs(cr)*.35;roosterG.rotation.z=muff?Math.sin(t*9)*.05*(Math.sin(t*1.3)>.6?1:0):0;
+ if(!muff){rb.position.y=Math.abs(Math.sin(t*2.2))*.01;roosterG.rotation.y=.6+Math.sin(t*.7)*.4;}
+}
 function loopReset(){Object.keys(S.grudge).forEach(id=>{if(S.grudge[id].v)S.wronged[id]=S.grudge[id].t;});
  S.grudge={};S.sab={lamps:0};S.used={};S.memSaid={};S.infamy=null;S.notice=null;S.infamyWhat=null;
- lamps.forEach(l=>l.snuffed=false);hens.forEach(c=>c.loose=false);NPC.forEach(n=>{n.rk=null;});drift();
+ lamps.forEach(l=>l.snuffed=false);hens.forEach(c=>c.loose=false);S.dogFed=false;S.dogAlarm=0;if(S.carry){S.carry=null;cat.visible=true;}NPC.forEach(n=>{n.rk=null;});drift();
  const m=DRIFT[Math.min(S.loop,DRIFT.length-1)];if(m)setTimeout(()=>toast('Something is different: '+m),5200);}
 
 /* ---------- small things that make the village breathe ---------- */
@@ -2094,7 +2159,7 @@ function newLoop(){
 
 /* ---------- main update ---------- */
 const lookT=new T.Vector3(0,9,0),tmpL=new T.Vector3(),tmpV=new T.Vector3(),camT=new T.Vector3(),camP=new T.Vector3();
-let titleA=0,clockAcc=0;
+let titleA=0,clockAcc=0,pRun=false;
 function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,player.position.y,player.position.z);updSmoke(dt,t);
  const paused=S.phase!=='play'||!!D||jOpen||cardOpen;
  if(S.phase==='play'&&!paused){
@@ -2112,8 +2177,8 @@ function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,pla
  if(S.phase==='play'&&!paused){
   let ix=(K.d||K.arrowright?1:0)-(K.a||K.arrowleft?1:0)+jv.x,iy=(K.w||K.arrowup?1:0)-(K.s||K.arrowdown?1:0)-jv.y;
   const l=Math.hypot(ix,iy);if(l>1){ix/=l;iy/=l;}
-  if(l>.12){run=!!K.shift||Math.hypot(jv.x,jv.y)>.95;const sp=(run?6.2:3.4)*(room?.8:1)*dt,fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);const mx=fx*iy+rx*ix,mz=fz*iy+rz*ix;p.x+=mx*sp;p.z+=mz*sp;moving=true;if(room)collideRoom(p,.3,room);else collide(p,.36);}
-  player.rotation.y=yaw+Math.PI;
+  if(l>.12){run=!!K.shift||Math.hypot(jv.x,jv.y)>.95;const sp=(run?6.2:3.4)*(room?.8:1)*dt,fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);const mx=fx*iy+rx*ix,mz=fz*iy+rz*ix;p.x+=mx*sp;p.z+=mz*sp;moving=true;pRun=run;if(room)collideRoom(p,.3,room);else collide(p,.36);}
+  if(!moving)pRun=false;player.rotation.y=yaw+Math.PI;
   recT+=dt;if(recT>.2){recT=0;if(rec.length<8000)rec.push({h:S.h,x:p.x,y:p.y,z:p.z,r:player.rotation.y});}
  }
  animate(player,moving,dt,run?1.5:1);
