@@ -518,8 +518,15 @@ function windy(m,amp,flutter,useLocalY){m.onBeforeCompile=sh=>{sh.uniforms.uT=wi
  mvPosition.x+=(sin(uT*1.7+ip.x*.31+ip.z*.17)*${amp}+sin(uT*5.3+ip.z*3.1+ip.y*2.)*${flutter})*wk*gust;
  mvPosition.z+=(cos(uT*1.3+ip.z*.29+ip.x*.13)*${amp}*.6+cos(uT*4.7+ip.x*2.7)*${flutter})*wk*gust;
  mvPosition=modelViewMatrix*mvPosition;gl_Position=projectionMatrix*mvPosition;`);};m.customProgramCacheKey=()=>'wind'+amp+flutter+useLocalY;return m;}
-const leafT=mk(64,64,g=>{g.clearRect(0,0,64,64);const cols=['#2f5a22','#3c6c2a','#4a7c32','#5a8c3a','#6a9a44','#7aa64e'];
- for(let i=0;i<70;i++){const a=rnd()*6.3,r=Math.sqrt(rnd())*26,x=32+Math.cos(a)*r,y=32+Math.sin(a)*r;g.fillStyle=cols[rnd()*cols.length|0];g.save();g.translate(x,y);g.rotate(rnd()*6.3);g.beginPath();g.ellipse(0,0,2.2+rnd()*1.6,4.2+rnd()*2,0,0,7);g.fill();g.fillStyle='rgba(255,255,230,.18)';g.fillRect(-.5,-3,1,5);g.restore();}});
+const leafT=mk(128,128,g=>{g.clearRect(0,0,128,128);const M=Math.random;
+ g.strokeStyle='#4a3a22';g.lineWidth=.9;for(let b=0;b<5;b++){const a=M()*6.3;g.beginPath();g.moveTo(64,64);g.quadraticCurveTo(64+Math.cos(a)*25,64+Math.sin(a)*20,64+Math.cos(a+.3)*46,64+Math.sin(a+.3)*44);g.stroke();}
+ for(let i=0;i<230;i++){const a=M()*6.3,r=Math.pow(M(),.65)*54,x=64+Math.cos(a)*r,y=64+Math.sin(a)*r*.92,sz=4.2+M()*2.6,rot=a+(M()-.5)*1.6+1.57,
+  up=1-(y/128),edge=r/54,base=48+up*42+(M()-.5)*22;const L_=Math.max(20,Math.min(88,base-edge*6));
+  g.save();g.translate(x,y);g.rotate(rot);const gr=g.createLinearGradient(-sz*.5,0,sz*.5,0);gr.addColorStop(0,`hsl(${96+M()*22},${42+M()*18}%,${L_*.42}%)`);gr.addColorStop(1,`hsl(${92+M()*22},${46+M()*16}%,${L_*.6}%)`);
+  g.fillStyle=gr;g.beginPath();g.moveTo(0,-sz);g.quadraticCurveTo(sz*.62,-sz*.2,0,sz*.75);g.quadraticCurveTo(-sz*.62,-sz*.2,0,-sz);g.fill();
+  g.strokeStyle='rgba(230,240,190,.22)';g.lineWidth=.35;g.beginPath();g.moveTo(0,-sz*.85);g.lineTo(0,sz*.6);g.stroke();g.restore();}},{flat:1});
+for(let i=0;i<420;i++)rnd();
+
 const bladeT=mk(32,32,g=>{g.lineJoin='round';g.clearRect(0,0,32,32);for(let i=0;i<16;i++){const x=2+rnd()*28,lean=(rnd()-.5)*10,hh=14+rnd()*18;const gr=g.createLinearGradient(0,32,0,32-hh);gr.addColorStop(0,'#2e5420');gr.addColorStop(1,rnd()<.3?'#a4c46a':'#78a44a');g.fillStyle=gr;g.beginPath();g.moveTo(x-1.4,32);g.quadraticCurveTo(x+lean*.3,32-hh*.6,x+lean,32-hh);g.quadraticCurveTo(x+lean*.3+.6,32-hh*.5,x+1.4,32);g.fill();}});
 const flowerT=mk(32,32,g=>{g.clearRect(0,0,32,32);const R2=Math.random;for(let i=0;i<8;i++){const x=3+R2()*26,y=4+R2()*15,sw=(R2()-.5)*5,s=.75+R2()*.5;
   g.strokeStyle='#3e6a2a';g.lineWidth=.55;g.beginPath();g.moveTo(x+sw,32);g.quadraticCurveTo(x+sw*.5,(32+y)/2,x,y);g.stroke();
@@ -528,9 +535,13 @@ const flowerT=mk(32,32,g=>{g.clearRect(0,0,32,32);const R2=Math.random;for(let i
    const gr=g.createRadialGradient(x,y,.2,x,y,2.6*s);gr.addColorStop(0,'#d8d4cc');gr.addColorStop(.5,'#ffffff');gr.addColorStop(1,'#f2eee8');g.fillStyle=gr;g.beginPath();g.ellipse(px,py,1.35*s,.75*s*Math.max(.5,tilt),a,0,6.283);g.fill();}
   const cg2=g.createRadialGradient(x-.3,y-.3,.1,x,y,.9*s);cg2.addColorStop(0,'#ffe070');cg2.addColorStop(1,'#b07818');g.fillStyle=cg2;g.beginPath();g.ellipse(x,y,.85*s,.85*s*tilt,0,0,6.283);g.fill();}},{flat:1});
 for(let i=0;i<27;i++)rnd();
-const barkT=mk(16,32,g=>{g.fillStyle='#5a4232';g.fillRect(0,0,16,32);for(let i=0;i<30;i++){g.fillStyle=rnd()<.5?'#3e2c20':'#76604a';g.fillRect(rnd()*16|0,rnd()*32|0,1,3+rnd()*8|0);}});
-const barkM=L({map:rep(barkT,2,3)});
-const leafMat=windy(L({map:leafT,alphaTest:.5,side:T.DoubleSide}),.06,.025,false);
+const barkT=mk(64,128,g=>{const M=Math.random;g.fillStyle='#6a5444';g.fillRect(0,0,64,128);
+ for(let x=0;x<64;x+=3+M()*4){const w=1+M()*2.2;g.strokeStyle=`rgba(${30+M()*20|0},${22+M()*14|0},${16+M()*10|0},.85)`;g.lineWidth=w;g.beginPath();let y=-5,xx=x;g.moveTo(xx,y);while(y<133){y+=6+M()*10;xx+=(M()-.5)*3;g.lineTo(xx,y);}g.stroke();}
+ for(let i=0;i<160;i++){g.fillStyle=M()<.6?'rgba(150,130,108,.35)':'rgba(40,30,22,.4)';g.fillRect(M()*64,M()*128,1+M()*3,3+M()*9);}
+ for(let i=0;i<22;i++){g.fillStyle=`rgba(${120+M()*40|0},${140+M()*30|0},${90+M()*20|0},.35)`;g.beginPath();g.ellipse(M()*64,M()*128,1.5+M()*3,1+M()*2,0,0,6.3);g.fill();}});
+for(let i=0;i<120;i++)rnd();
+const barkM=L({map:rep(barkT,1,2)});
+const leafMat=windy(L({map:leafT,alphaTest:.42,side:T.DoubleSide,emissive:'#14200c'}),.06,.025,false);
 const blocked=(x,z,pad)=>solids.some(s=>{if(s.c)return Math.hypot(x-s.x,z-s.z)<s.r+pad;const dx=x-s.x,dz=z-s.z,c=Math.cos(s.a),sn=Math.sin(s.a);return Math.abs(dx*c-dz*sn)<s.hw+pad&&Math.abs(dx*sn+dz*c)<s.hd+pad;});
 
 /* leaf cards are gathered for every tree and drawn as one instanced mesh */
@@ -539,15 +550,18 @@ function cluster(cx,cy,cz,r,n,card,tint,cy0){for(let i=0;i<n;i++){
  const u=rnd()*2-1,a=rnd()*6.283,s=Math.sqrt(1-u*u),rr=r*(.5+.5*Math.cbrt(rnd()));_v.set(s*Math.cos(a),u*.85,s*Math.sin(a)).normalize();
  const px=cx+_v.x*rr,py=cy+_v.y*rr,pz=cz+_v.z*rr;_v.y+=.35;_v.normalize();_q.setFromUnitVectors(_z,_v);_q2.setFromAxisAngle(_z,rnd()*6.283);_q.multiply(_q2);
  const light=.62+.38*Math.max(0,Math.min(1,(py-cy0)/(r*2.4)))+(rnd()-.5)*.12;
- LEAF.push({p:[px,py,pz],q:_q.clone(),s:card*(.75+rnd()*.5),c:[tint[0]*light,tint[1]*light,tint[2]*light]});}}
-function branch(par,x0,y0,z0,dx,dy,dz,len,r0,r1){const m=new T.Mesh(new T.CylinderGeometry(r1,r0,len,6,1),barkM);_v.set(dx,dy,dz).normalize();m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),_v);m.position.set(x0+_v.x*len/2,y0+_v.y*len/2,z0+_v.z*len/2);par.add(m);return[x0+_v.x*len,y0+_v.y*len,z0+_v.z*len];}
+ const sc=card*(.75+rnd()*.5)*.62;LEAF.push({p:[px,py,pz],q:_q.clone(),s:sc,c:[tint[0]*light,tint[1]*light,tint[2]*light]});
+ for(let e=0;e<2;e++){const M=Math.random,u2=M()*2-1,a2=M()*6.283,s2=Math.sqrt(1-u2*u2),r2=r*(.45+.55*Math.cbrt(M()));_v.set(s2*Math.cos(a2),u2*.85,s2*Math.sin(a2)).normalize();
+  const qx=cx+_v.x*r2,qy=cy+_v.y*r2,qz=cz+_v.z*r2;_v.y+=.35;_v.normalize();const q2=new T.Quaternion().setFromUnitVectors(_z,_v);q2.multiply(_q2.setFromAxisAngle(_z,M()*6.283));
+  const l2=.62+.38*Math.max(0,Math.min(1,(qy-cy0)/(r*2.4)))+(M()-.5)*.12;LEAF.push({p:[qx,qy,qz],q:q2,s:card*(.75+M()*.5)*.6,c:[tint[0]*l2,tint[1]*l2,tint[2]*l2]});}}}
+function branch(par,x0,y0,z0,dx,dy,dz,len,r0,r1){const m=new T.Mesh(new T.CylinderGeometry(r1,r0,len,9,2),barkM);_v.set(dx,dy,dz).normalize();m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),_v);m.position.set(x0+_v.x*len/2,y0+_v.y*len/2,z0+_v.z*len/2);par.add(m);return[x0+_v.x*len,y0+_v.y*len,z0+_v.z*len];}
 const woodG=new T.Group();scene.add(woodG);
 const TINTS=[[.82,.95,.72],[.95,1,.75],[.75,.9,.7],[1,.96,.7],[.85,1,.85]];
 const TREEPOS=[];
 function tree(x,z,s,fruit){const y0=hgt(x,z),th=(1.9+rnd()*.5)*s;TREEPOS.push([x,z,y0+th*1.7]);const lx=(rnd()-.5)*.25,lz=(rnd()-.5)*.25,tint=TINTS[rnd()*TINTS.length|0];
  const top=branch(woodG,x,y0-.2,z,lx,1,lz,th+.2,.28*s,.17*s);
  // root flare
- const fl=new T.Mesh(new T.CylinderGeometry(.27*s,.42*s,.35*s,7),barkM);fl.position.set(x,y0+.12*s,z);woodG.add(fl);
+ const fl=new T.Mesh(new T.CylinderGeometry(.27*s,.42*s,.35*s,10),barkM);fl.position.set(x,y0+.12*s,z);woodG.add(fl);
  const nb=3+(rnd()*3|0),ends=[];
  for(let i=0;i<nb;i++){const a=i/nb*6.283+rnd()*.8,el=.55+rnd()*.5,l=(1+rnd()*.7)*s,h0=th*(.62+rnd()*.3);
   const e=branch(woodG,x+lx*h0,y0+h0,z+lz*h0,Math.cos(a)*Math.cos(el),Math.sin(el)*1.2,Math.sin(a)*Math.cos(el),l,.13*s,.06*s);ends.push(e);
@@ -567,12 +581,27 @@ for(const [hx,hz,a,lx,lz,sz] of shrubs){const x=hx+lx*Math.cos(a)+lz*Math.sin(a)
 bake(woodG);
 
 /* pines on the hills: one merged model, instanced */
-const pineGeo=(()=>{const parts=[];const add=(ge,y,col)=>{ge=ge.toNonIndexed();ge.translate(0,y,0);const n=ge.attributes.position.count,c=[];for(let i=0;i<n;i++){const yy=ge.attributes.position.getY(i)-y;const k=col*(.72+.28*Math.max(0,yy));c.push(.3*k,.48*k,.3*k);}ge.setAttribute('color',new T.Float32BufferAttribute(c,3));parts.push(ge);};
- const tr=new T.CylinderGeometry(.12,.2,1.6,5).toNonIndexed();tr.translate(0,.8,0);const tc=[];for(let i=0;i<tr.attributes.position.count;i++)tc.push(.36,.26,.18);tr.setAttribute('color',new T.Float32BufferAttribute(tc,3));tr.deleteAttribute('uv');parts.push(tr);
- for(let k=0;k<5;k++){const r=1.25-k*.21,h=1.25-k*.1;const ge=new T.ConeGeometry(r,h,8,1,false);ge.deleteAttribute('uv');add(ge,1.1+k*.62+h/2,1-k*.06+.12*(k%2));}
- const P=[],N=[],C=[];for(const ge of parts){if(ge.attributes.uv)ge.deleteAttribute('uv');ge.computeVertexNormals();P.push(...ge.attributes.position.array);N.push(...ge.attributes.normal.array);C.push(...ge.attributes.color.array);}
- const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('color',new T.Float32BufferAttribute(C,3));return g;})();
-{const n=260,im=new T.InstancedMesh(pineGeo,L({vertexColors:true,flatShading:true}),n),m=new T.Matrix4(),c=new T.Color();let k=0;
+const needleT=mk(64,32,g=>{g.clearRect(0,0,64,32);const M=Math.random;
+ for(let k=0;k<3;k++){const y0=16+(k-1)*4;g.strokeStyle='#3a2a1a';g.lineWidth=1.1-k*.2;g.beginPath();g.moveTo(0,16);g.quadraticCurveTo(30,y0,62,16+(k-1)*7);g.stroke();
+  for(let t=2;t<62;t+=.9){const f=t/64,cy=16+((k-1)*7)*f*f+(y0-16)*f*(1-f)*2,w=(1-f*.75)*(9-k*1.5);for(const sd of[-1,1]){const l=w*(.5+M()*.5),a=sd*(.9+M()*.5)+.35;
+   g.strokeStyle=`hsl(${118+M()*22},${32+M()*14}%,${(20+f*20+M()*12)}%)`;g.lineWidth=.55;g.beginPath();g.moveTo(t,cy);g.lineTo(t+Math.cos(a)*l*.45+1.2,cy+Math.sin(a)*l);g.stroke();}}}},{flat:1});
+const pineGeo=(()=>{const P=[],N=[],U=[],C=[],v=new T.Vector3(),nrm=new T.Vector3(),mt=new T.Matrix4(),q=new T.Quaternion();
+ const push=(ge,col,outward)=>{const p=ge.attributes.position,uv=ge.attributes.uv,idx=ge.index?ge.index.array:null,cnt=idx?idx.length:p.count;
+  for(const flip of outward?[0,1]:[0]){for(let t=0;t<cnt;t+=3){const ord=flip?[2,1,0]:[0,1,2];for(const o of ord){const i=idx?idx[t+o]:t+o;v.fromBufferAttribute(p,i);P.push(v.x,v.y,v.z);
+   if(outward){nrm.set(v.x,0,v.z);const l=nrm.length()||1;nrm.multiplyScalar(1/l);nrm.y=.55;nrm.normalize();N.push(nrm.x,nrm.y,nrm.z);}else{const n=ge.attributes.normal;N.push(n.getX(i),n.getY(i),n.getZ(i));}
+   U.push(uv?uv.getX(i):.5,uv?uv.getY(i):.5);const c=typeof col==='function'?col(v):col;C.push(c[0],c[1],c[2]);}}}};
+ // trunk and a dark inner core that fills the gaps between branches
+ {const tr=new T.CylinderGeometry(.09,.2,2.2,8);tr.translate(0,1.1,0);push(tr,[.36,.27,.2],false);
+  const co=new T.ConeGeometry(.72,3.5,10,3);co.translate(0,2.75,0);push(co,v=>{const k=.55+.25*(v.y-1)/3.5;return[.16*k,.26*k,.15*k];},false);}
+ // tiers of drooping branch cards: one tilted, one upright, so they read from below and from the side
+ const NT=13;for(let k=0;k<NT;k++){const f=k/(NT-1),y=1.1+f*3.45,rad=.26+1.3*Math.pow(1-f,.85),nb=Math.max(5,Math.round(10-f*5)),droop=.45-f*.22;
+  for(let b=0;b<nb;b++){const a=(b+(k%2)*.5)/nb*6.283+Math.sin(k*7.1+b*3.3)*.35;
+   for(const up of[0,1]){const ge=new T.PlaneGeometry(rad*1.15,rad*.72*(up?.85:1));ge.translate(rad*.56,0,0);if(!up)ge.rotateX(-Math.PI/2);
+    ge.rotateZ(-droop-(up?.1:0));ge.rotateY(-a);ge.translate(0,y,0);
+    push(ge,v=>{const r0=Math.hypot(v.x,v.z)/(rad+.01),lit=.62+.3*f+.3*r0;return[.66*lit,.86*lit,.6*lit];},true);}}}
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setAttribute('color',new T.Float32BufferAttribute(C,3));return g;})();
+const pineMat=windy(L({map:needleT,vertexColors:true,alphaTest:.42}),.04,.012,true);
+{const n=260,im=new T.InstancedMesh(pineGeo,pineMat,n),m=new T.Matrix4(),c=new T.Color();let k=0;
  for(let i=0;i<n*3&&k<n;i++){const an=rnd()*6.283,r=52+rnd()*75,x=Math.cos(an)*r,z=Math.sin(an)*r;if(Math.abs(x+6)<5&&z>30&&z<60)continue;const s=1.6+rnd()*1.9;
   m.compose(new T.Vector3(x,hgt(x,z)-.2,z),new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),rnd()*6.3),new T.Vector3(s,s*(.9+rnd()*.5),s));im.setMatrixAt(k,m);c.setRGB(.85+rnd()*.3,.85+rnd()*.3,.85+rnd()*.25);im.setColorAt(k,c);k++;}
  im.count=k;scene.add(im);}
@@ -585,17 +614,17 @@ if(FRUIT.length){const im=new T.InstancedMesh(new T.IcosahedronGeometry(.065,1),
  BLOB.forEach((b,i)=>{m.makeScale(b[3],1,b[3]);m.setPosition(b[0],b[1]+.035,b[2]);im.setMatrixAt(i,m);});scene.add(im);}
 
 /* grass tufts and wildflowers, swaying */
-function tuft(){const parts=[];for(let k=0;k<3;k++){const ge=new T.PlaneGeometry(.7,.5,1,2);ge.translate(0,.25,0);ge.rotateY(k*Math.PI/3);parts.push(ge.toNonIndexed());}
+function tuft(){const parts=[];for(let k=0;k<3;k++)for(const back of[0,1]){const ge=new T.PlaneGeometry(.7,.5,1,2);ge.translate(0,.25,0);if(back)ge.rotateY(Math.PI);ge.rotateY(k*Math.PI/3);parts.push(ge.toNonIndexed());}
  const P=[],N=[],U=[],C=[];for(const ge of parts){const p=ge.attributes.position;for(let i=0;i<p.count;i++){P.push(p.getX(i),p.getY(i),p.getZ(i));N.push(0,1,0);U.push(ge.attributes.uv.getX(i),ge.attributes.uv.getY(i));const k=.5+p.getY(i);C.push(k,k,k);}}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setAttribute('color',new T.Float32BufferAttribute(C,3));return g;}
 function scatter(n,geo,mat,place,scl,tint){const im=new T.InstancedMesh(geo,mat,n),m=new T.Matrix4(),c=new T.Color(),q=new T.Quaternion(),up=new T.Vector3(0,1,0);let k=0;
  for(let t=0;t<n*4&&k<n;t++){const pt=place();if(!pt)continue;const [x,z]=pt;if(blocked(x,z,.5))continue;const s=scl();m.compose(new T.Vector3(x,hgt(x,z),z),q.setFromAxisAngle(up,rnd()*6.3),new T.Vector3(s,s*(.8+rnd()*.5),s));im.setMatrixAt(k,m);tint(c);im.setColorAt(k,c);k++;}
  im.count=k;scene.add(im);return im;}
 const inPlaza=(x,z)=>Math.abs(x)<28.6&&Math.abs(z)<28.6||(Math.abs(x+6)<3&&z>25&&z<41);
-const tuftGeo=tuft(),grassMat=windy(L({map:bladeT,alphaTest:.45,side:T.DoubleSide,vertexColors:true}),.07,.02,true);
+const tuftGeo=tuft(),grassMat=windy(L({map:bladeT,alphaTest:.45,vertexColors:true}),.07,.02,true);
 // dense near the play area, sparse further out; edges of the plaza get a fringe
 scatter(9000,tuftGeo,grassMat,()=>{const r=rnd()<.3?28.6+rnd()*5:Math.sqrt(rnd())*70,a=rnd()*6.283,x=Math.cos(a)*r,z=Math.sin(a)*r;return inPlaza(x,z)?null:[x,z];},()=>.6+rnd()*.7,c=>c.setRGB(.8+rnd()*.35,.85+rnd()*.3,.7+rnd()*.25));
-const flowerMat=windy(L({map:flowerT,alphaTest:.5,side:T.DoubleSide,vertexColors:true}),.05,.02,true);
+const flowerMat=windy(L({map:flowerT,alphaTest:.5,vertexColors:true}),.05,.02,true);
 const FC=[[1,1,1],[1,.85,.3],[.85,.55,1],[1,.55,.65],[.6,.75,1]];
 scatter(1400,tuftGeo,flowerMat,()=>{const a=rnd()*6.283,r=30+rnd()*35,x=Math.cos(a)*r,z=Math.sin(a)*r;return inPlaza(x,z)||noise2(x*3,z*3)<.1?null:[x,z];},()=>.5+rnd()*.4,c=>{const f=FC[rnd()*FC.length|0];c.setRGB(f[0],f[1],f[2]);});
 
