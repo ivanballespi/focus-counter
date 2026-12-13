@@ -1557,24 +1557,92 @@ function mergeParts(parts){const P=[],N=[],C=[];for(const [geo,col,m] of parts){
 const SPH=(r,a,b)=>new T.SphereGeometry(r,a||8,b||6),CN=(r,h,s)=>new T.ConeGeometry(r,h,s||6),CY=(a,b,h,s)=>new T.CylinderGeometry(a,b,h,s||6),BX=(x,y,z)=>new T.BoxGeometry(x,y,z);
 const dummy=new T.Object3D(),_m=new T.Matrix4(),_m2=new T.Matrix4(),_c=new T.Color();
 
-// hens
-const henGeo=mergeParts([[SPH(.16,9,7),'#ffffff',M4(0,.3,0,1,.85,1.25)],[CN(.11,.22,6),'#ffffff',M4(0,.4,-.2,1,1,1,-.9)],[SPH(.085,8,6),'#ffffff',M4(0,.48,.16)],[CN(.025,.08,5),'#e8a030',M4(0,.47,.27,1,1,1,Math.PI/2)],[BX(.02,.06,.08),'#d02a2a',M4(0,.57,.16)],[SPH(.025,5,4),'#d02a2a',M4(0,.41,.22)],[CY(.012,.012,.18),'#e8a030',M4(.05,.1,0)],[CY(.012,.012,.18),'#e8a030',M4(-.05,.1,0)],[SPH(.015,4,3),'#111111',M4(.05,.5,.22)],[SPH(.015,4,3),'#111111',M4(-.05,.5,.22)]]);
-const HENS=new T.InstancedMesh(henGeo,L({vertexColors:true}),7);HENS.castShadow=true;scene.add(HENS);
+// ---------- animals, sculpted: deformed spheres with patterned vertex colours ----------
+const hash3=(x,y,z)=>{const s=Math.sin(x*127.1+y*311.7+z*74.7)*43758.5453;return s-Math.floor(s);};
+const vnoise=(x,y,z,f)=>{x*=f;y*=f;z*=f;const ix=Math.floor(x),iy=Math.floor(y),iz=Math.floor(z),fx=x-ix,fy=y-iy,fz=z-iz,sm=t=>t*t*(3-2*t);let r=0;
+ for(let a=0;a<2;a++)for(let b=0;b<2;b++)for(let c=0;c<2;c++)r+=hash3(ix+a,iy+b,iz+c)*(a?sm(fx):1-sm(fx))*(b?sm(fy):1-sm(fy))*(c?sm(fz):1-sm(fz));return r;};
+function blob(ws,hs,deform){const g=new T.SphereGeometry(1,ws,hs),p=g.attributes.position,v=new T.Vector3();if(deform)for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);deform(v);p.setXYZ(i,v.x,v.y,v.z);}g.computeVertexNormals();return g;}
+// parts: [geometry, colour or fn(x,y,z,nx,ny,nz)->[r,g,b], matrix]
+function sculpt(parts){const P=[],N=[],C=[],cc=new T.Color();for(const [geo,col,m] of parts){const g=(geo.index?geo.toNonIndexed():geo.clone());if(m)g.applyMatrix4(m);const p=g.attributes.position.array,n=g.attributes.normal.array;
+  if(typeof col!=='function')cc.set(col);for(let i=0;i<p.length;i+=3){P.push(p[i],p[i+1],p[i+2]);N.push(n[i],n[i+1],n[i+2]);if(typeof col==='function'){const c=col(p[i],p[i+1],p[i+2],n[i],n[i+1],n[i+2]);C.push(c[0],c[1],c[2]);}else C.push(cc.r,cc.g,cc.b);}}
+ const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(P,3));G.setAttribute('normal',new T.Float32BufferAttribute(N,3));G.setAttribute('color',new T.Float32BufferAttribute(C,3));return G;}
+const hx=c=>{const k=new T.Color(c);return[k.r,k.g,k.b];},mixc=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t],shade=(c,k)=>[c[0]*k,c[1]*k,c[2]*k];
+const MX=(x,y,z,sx,sy,sz,rx,ry,rz)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromEuler(new T.Euler(rx||0,ry||0,rz||0)),(sx==null&&(sx=1),new T.Vector3(sx,sy==null?sx:sy,sz==null?sx:sz)));
+const toes=(x,col)=>[-.45,0,.45].map(a=>[new T.CylinderGeometry(.005,.006,.05,4),col,MX(x+Math.sin(a)*.022,.006,Math.cos(a)*.022,1,1,1,Math.PI/2,a,0)]).concat([[new T.CylinderGeometry(.005,.006,.035,4),col,MX(x,.006,-.016,1,1,1,-Math.PI/2,0,0)]]);
+
+// hens: three breeds
+function henGeoOf(body,wing,tail,belly){const B=hx(body),Wc=hx(wing),Tc=hx(tail),Bl=hx(belly),comb=hx('#c8222a'),leg=hx('#e0a030');
+ const bodyG=blob(34,24,v=>{v.z*=1.08;if(v.z<-.15&&v.y>-.35){const k=(-v.z-.15);v.y+=k*1.25;v.z-=k*.15;v.x*=1-k*.35;}if(v.z>.35)v.y+=(v.z-.35)*.35;if(v.y<-.5)v.y=-.5-(-.5-v.y)*.6;});
+ const bodyCol=(x,y,z)=>{const n=vnoise(x,y,z,40);let c=mixc(B,Bl,Math.max(0,Math.min(1,(.26-y)*7)));if(z<-.1&&y>.32)c=mixc(c,Tc,Math.min(1,(-z-.1)*7));const fz=z*62+Math.abs(Math.sin(x*48))*1.3+y*20,fe=fz-Math.floor(fz);return shade(c,(.84+n*.26)*(fe<.28?.86+fe*.5:1));};
+ const parts=[[bodyG,bodyCol,MX(0,.27,0,.15,.13,.19)],
+  [blob(12,9,v=>{if(v.y<0)v.x*=.85;}),(x,y,z)=>shade(mixc(B,Wc,.3),.9+vnoise(x,y,z,50)*.2),MX(0,.38,.14,.06,.09,.065,-.5,0,0)],
+  [blob(14,10),(x,y,z)=>shade(B,.9+vnoise(x,y,z,60)*.2),MX(0,.465,.17,.058,.062,.07)],
+  [new T.ConeGeometry(.016,.05,6),'#e8b040',MX(0,.455,.245,1,1,1,Math.PI/2,0,0)],
+  [blob(6,5),'#151210',MX(.043,.478,.195,.011)],[blob(6,5),'#151210',MX(-.043,.478,.195,.011)],
+  [blob(8,6),'#c8222a',MX(0,.435,.22,.014,.024,.012)]];
+ for(let k=0;k<5;k++)parts.push([blob(8,6),'#d0242c',MX(0,.525+Math.sin(k/4*Math.PI)*.022,.13+k*.022,.008,.024+Math.sin(k/4*Math.PI)*.012,.012)]);
+ for(const s of[-1,1]){parts.push([blob(14,10,v=>{if(v.z<0)v.y+=(-v.z)*.25;}),(x,y,z)=>{const t=Math.max(0,Math.min(1,(-z+.02)*6));return shade(mixc(Wc,Tc,t*.6),.82+vnoise(x,y,z,70)*.3);},MX(s*.128,.3,-.02,.035,.085,.14,0,s*.12,s*.15)]);
+  parts.push([new T.CylinderGeometry(.011,.013,.16,6),leg,MX(s*.045,.085,0)]);for(const q of toes(s*.045,leg))parts.push(q);
+  parts.push([blob(8,6),B,MX(s*.05,.18,0,.035,.04,.04)]);}
+ return sculpt(parts);}
+const HENKIND=[henGeoOf('#f4efe6','#e8e0d2','#d6cfc0','#fbf8f2'),henGeoOf('#b8682e','#8a4418','#2a2420','#d08a4a'),henGeoOf('#2a2a30','#1e2226','#16201c','#3a3a40')];
+const HENMS=HENKIND.map(g=>{const m=new T.InstancedMesh(g,L({vertexColors:true}),7);m.castShadow=true;m.count=0;scene.add(m);return m;});
+const henType=[0,1,1,0,1,2,0],henSlot=henType.map((t,i)=>henType.slice(0,i).filter(q=>q===t).length);henType.forEach(t=>HENMS[t].count++);
+const HENS={castShadow:true,setColorAt(){},setMatrixAt(i,m){HENMS[henType[i]].setMatrixAt(henSlot[i],m);},instanceMatrix:{set needsUpdate(v){HENMS.forEach(h=>h.instanceMatrix.needsUpdate=true);}}};
 const hens=Array.from({length:7},(_,i)=>{HENS.setColorAt(i,_c.set(['#f4efe6','#c87a3a','#8a4a2a','#f4efe6','#d8a060','#3a3030','#f0e6d0'][i]));const a=rnd()*6.28;return{x:yard.x+Math.cos(a)*2,z:yard.z+Math.sin(a)*2,h:rnd()*6,m:0,t:rnd()*2,pk:0,hid:0};});
-// pigeons
-const pigBody=mergeParts([[SPH(.09,8,6),'#8a8e98',M4(0,.12,0,1,.9,1.5)],[SPH(.055,7,5),'#6a6e7a',M4(0,.2,.12)],[CN(.015,.04,4),'#d8b0a0',M4(0,.2,.18,1,1,1,Math.PI/2)],[BX(.08,.02,.12),'#5a5e68',M4(0,.12,-.16)],[SPH(.05,6,4),'#6a8a7a',M4(0,.15,.08,1.2,.8,.8)]]);
-const pigWing=mergeParts([[BX(.16,.015,.1),'#7a7e88',M4(.08,0,0)]]),vcM2=L({vertexColors:true,side:T.DoubleSide});
-const NPg=14,PIGB=new T.InstancedMesh(pigBody,L({vertexColors:true}),NPg),PIGL=new T.InstancedMesh(pigWing,vcM2,NPg),PIGR=new T.InstancedMesh(pigWing,vcM2,NPg);scene.add(PIGB,PIGL,PIGR);
+
+// pigeons: grey with an iridescent neck, folded wings that open to fly
+const PG=hx('#8c919c'),PGb=hx('#a7acb6'),PGd=hx('#5e6370'),IRa=hx('#4e8a72'),IRb=hx('#7a5a8e');
+const pigBody=sculpt([
+ [blob(16,12,v=>{if(v.z<0){const k=-v.z;v.x*=1-k*.45;v.y*=1-k*.35;v.z*=1.15;}if(v.z>.4)v.y+=(v.z-.4)*.3;}),(x,y,z,nx,ny)=>{let c=mixc(PG,PGb,Math.max(0,Math.min(1,(.11-y)*25)));if(z>.04&&y>.12)c=mixc(c,mixc(IRa,IRb,.5+.5*Math.sin(x*80+z*60)),Math.min(1,(z-.04)*16));return shade(c,.9+vnoise(x,y,z,90)*.18);},MX(0,.115,0,.07,.065,.12)],
+ [blob(12,9),(x,y,z)=>mixc(mixc(IRa,IRb,.5+.5*Math.sin(x*90)),PGd,Math.max(0,Math.min(1,(y-.17)*30))),MX(0,.165,.08,.045,.055,.045,-.4,0,0)],
+ [blob(12,9),PGd,MX(0,.2,.105,.038,.038,.042)],
+ [new T.ConeGeometry(.008,.03,5),'#2a2628',MX(0,.195,.152,1,1,1,Math.PI/2,0,0)],[blob(6,4),'#e8e4e0',MX(0,.204,.138,.009,.006,.008)],
+ [blob(6,5),'#d87a28',MX(.028,.208,.12,.008)],[blob(6,5),'#d87a28',MX(-.028,.208,.12,.008)],
+ [blob(10,6,v=>{if(v.z<-.6)v.x*=1.3;}),(x,y,z)=>z<-.2?hx('#2a2c32'):PGd,MX(0,.11,-.155,.035,.008,.07)],
+ [new T.CylinderGeometry(.006,.007,.05,4),'#d87a7a',MX(.02,.03,0)],[new T.CylinderGeometry(.006,.007,.05,4),'#d87a7a',MX(-.02,.03,0)]]);
+const pigWing=sculpt([[blob(12,6,v=>{v.z*=1-Math.max(0,v.x)*.45;}),(x,y,z)=>{const bar=Math.abs(Math.sin((x-.02)*55))>.93&&x<.08?.35:1,tip=x>.12?.55:1;return shade(mixc(PG,PGd,x*4),bar*tip);},MX(.08,0,0,.085,.009,.045)]]);
+const NPg=14,PIGB=new T.InstancedMesh(pigBody,L({vertexColors:true}),NPg),PIGL=new T.InstancedMesh(pigWing,L({vertexColors:true,side:T.DoubleSide}),NPg),PIGR=new T.InstancedMesh(pigWing,L({vertexColors:true,side:T.DoubleSide}),NPg);scene.add(PIGB,PIGL,PIGR);PIGB.castShadow=true;
 const pigSpot=()=>{for(let k=0;k<30;k++){const a=rnd()*6.283,r=6+rnd()*7,x=Math.cos(a)*r,z=Math.sin(a)*r;if(!blocked(x,z,.6))return[x,z];}return[6,6];};
 const pigs=Array.from({length:NPg},()=>{const [x,z]=pigSpot();return{x,y:0,z,h:rnd()*6,m:'g',t:rnd()*3,a:0,fl:0,tx:0,tz:0,ty:0};});
-// the cat and the dog
-function beast(body,legC,legs,lh){const g=new T.Group();scene.add(g);const b=new T.Mesh(body,vcM);b.castShadow=true;g.add(b);g.userData.legs=legs.map(([x,z])=>{const l=new T.Mesh(CY(.028,.022,lh,5),new T.MeshLambertMaterial({color:legC}));l.geometry.translate(0,-lh/2,0);l.position.set(x,lh,z);g.add(l);return l;});g.userData.body=b;return g;}
-const cat=beast(mergeParts([[SPH(.12,9,7),'#e0883a',M4(0,.24,0,1,.9,1.9)],[SPH(.09,8,6),'#e0883a',M4(0,.33,.24)],[CN(.03,.06,4),'#e0883a',M4(.045,.41,.24)],[CN(.03,.06,4),'#e0883a',M4(-.045,.41,.24)],[CY(.018,.012,.34,5),'#e0883a',M4(0,.36,-.3,1,1,1,-.7)],[SPH(.02,4,3),'#2a3a10',M4(.035,.35,.31)],[SPH(.02,4,3),'#2a3a10',M4(-.035,.35,.31)],[SPH(.04,6,4),'#f4e6d0',M4(0,.3,.31,1,.7,.6)]]),'#d07a30',[[.06,.15],[-.06,.15],[.06,-.15],[-.06,-.15]],.2);
-const dog=beast(mergeParts([[SPH(.17,9,7),'#c8a070',M4(0,.4,0,1,.95,1.7)],[SPH(.12,8,6),'#c8a070',M4(0,.56,.3)],[BX(.1,.08,.12),'#b08a5a',M4(0,.52,.42)],[SPH(.025,4,3),'#1a1410',M4(0,.54,.48)],[BX(.05,.12,.08),'#7a5a3a',M4(.1,.6,.28,1,1,1,0,0,.4)],[BX(.05,.12,.08),'#7a5a3a',M4(-.1,.6,.28,1,1,1,0,0,-.4)],[CY(.025,.015,.25,5),'#c8a070',M4(0,.52,-.32,1,1,1,-1)],[CY(.13,.13,.03,10),'#8a2a2a',M4(0,.5,.2,1,1,1,1.2)]]),'#b8905e',[[.09,.2],[-.09,.2],[.09,-.2],[-.09,-.2]],.3);
+// the cat and the dog: one sculpted body, separate legs (they walk), a tail that swishes
+function tailGeo(pts,r0,r1,col){const cv=new T.CatmullRomCurve3(pts.map(p=>new T.Vector3(p[0],p[1],p[2])));const g=new T.TubeGeometry(cv,16,1,7,false),p=g.attributes.position,uv=g.attributes.uv,v=new T.Vector3();
+ for(let i=0;i<p.count;i++){const t=uv.getX(i),c=cv.getPoint(t);v.fromBufferAttribute(p,i).sub(c).multiplyScalar(r0+(r1-r0)*t);p.setXYZ(i,c.x+v.x,c.y+v.y,c.z+v.z);}g.computeVertexNormals();
+ return sculpt([[g,(x,y,z)=>col(x,y,z,g),null]]);}
+function beast(body,leg,tail,tailAt){const g=new T.Group();scene.add(g);const b=new T.Mesh(body,vcM);b.castShadow=true;g.add(b);
+ const lm=L({vertexColors:true});
+ const lg=sculpt([[new T.CylinderGeometry(leg.r1,leg.r0,leg.lh,8),(x,y,z)=>{const t=(y+leg.lh)/leg.lh;return mixc(hx(leg.paw),hx(leg.col),Math.min(1,Math.max(0,(t-.08)*5)));},MX(0,-leg.lh/2,0)],[blob(8,6),leg.paw,MX(0,-leg.lh+.012,.012,leg.r0*1.25,leg.r0*.8,leg.r0*1.6)]]);
+ g.userData.legs=leg.pos.map(([x,z])=>{const l=new T.Mesh(lg,lm);l.position.set(x,leg.lh,z);l.castShadow=true;g.add(l);return l;});
+ if(tail){const t=new T.Mesh(tail,vcM);t.position.set(...tailAt);b.add(t);g.userData.tail=t;}g.userData.body=b;return g;}
+const CO=hx('#d8843a'),CS=hx('#8e4416'),CW=hx('#f4e6d0');
+const catCol=(x,y,z)=>{const n=vnoise(x,y,z,55),stripe=Math.sin(z*48+Math.sin(x*30)*1.2+n*2)>.35&&y>.2;let c=stripe?mixc(CO,CS,.75):CO;if(y<.19||(z>.18&&y<.27))c=mixc(c,CW,.85);return shade(c,.88+n*.22);};
+const cat=beast(sculpt([
+ [blob(20,14,v=>{if(v.z>.2)v.y*=1+(v.z-.2)*.15;if(v.y<0)v.y*=.85;if(v.z<-.6){v.x*=.9;}}),catCol,MX(0,.235,0,.1,.095,.23)],
+ [blob(12,9),catCol,MX(0,.29,.2,.065,.075,.07,-.6,0,0)],
+ [blob(16,12,v=>{if(v.y<-.2)v.x*=.9;}),(x,y,z)=>{const n=vnoise(x,y,z,60);let c=(Math.sin(x*90)>.55&&y>.34)?mixc(CO,CS,.7):CO;if(y<.31&&z>.29)c=CW;return shade(c,.9+n*.2);},MX(0,.34,.265,.078,.068,.072)],
+ [blob(10,8),CW,MX(0,.318,.322,.042,.03,.036)],[blob(6,5),'#d88a8a',MX(0,.33,.354,.012,.009,.008)],
+ [blob(8,6),'#9ac84a',MX(.033,.355,.322,.013,.014,.01)],[blob(8,6),'#9ac84a',MX(-.033,.355,.322,.013,.014,.01)],
+ [blob(6,4),'#101008',MX(.034,.355,.331,.003,.011,.003)],[blob(6,4),'#101008',MX(-.034,.355,.331,.003,.011,.003)],
+ ...[-1,1].flatMap(s=>[[new T.ConeGeometry(.032,.06,4),CO,MX(s*.045,.405,.255,1,1,.5,0,0,-s*.25)],[new T.ConeGeometry(.02,.04,4),'#e8a8a0',MX(s*.045,.4,.262,1,1,.4,0,0,-s*.25)]])]),
+ {col:'#d8843a',paw:'#f4e6d0',r0:.02,r1:.028,lh:.2,pos:[[.055,.15],[-.055,.15],[.055,-.16],[-.055,-.16]]},
+ tailGeo([[0,0,0],[0,.04,-.1],[0,.14,-.17],[0,.25,-.16],[0,.3,-.1]],.022,.014,(x,y,z)=>{const st=Math.sin((y+z)*60)>.2;return shade(st?mixc(CO,CS,.7):CO,.95);}),[0,.25,-.2]);
+const DT=hx('#c8a070'),DD=hx('#6a4a2e'),DW=hx('#efe4d0');
+const dogCol=(x,y,z)=>{const n=vnoise(x,y,z,35);let c=DT;if(y>.46&&z<.18&&z>-.26)c=mixc(c,DD,Math.min(1,(y-.46)*18));if((z>.12&&y<.44)||y<.33)c=mixc(c,DW,.8);return shade(c,.9+n*.2);};
+const dog=beast(sculpt([
+ [blob(20,14,v=>{if(v.z>0&&v.y<0)v.y*=1+v.z*.35;if(v.z<0&&v.y<0)v.y*=1+v.z*.35;}),dogCol,MX(0,.42,0,.14,.13,.29)],
+ [blob(12,9),dogCol,MX(0,.52,.24,.085,.11,.085,-.7,0,0)],
+ [blob(16,12),(x,y,z)=>{let c=y>.62?mixc(DT,DD,.4):DT;return shade(c,.92+vnoise(x,y,z,50)*.16);},MX(0,.62,.33,.095,.088,.1)],
+ [blob(12,9,v=>{if(v.y<0)v.y*=.8;}),(x,y,z)=>y<.585?DW:DT,MX(0,.585,.425,.052,.048,.08)],
+ [blob(8,6),'#16100c',MX(0,.605,.5,.022,.018,.016)],
+ [blob(8,6),'#2a1a10',MX(.046,.645,.405,.014)],[blob(8,6),'#2a1a10',MX(-.046,.645,.405,.014)],
+ ...[-1,1].map(s=>[blob(10,8),DD,MX(s*.095,.6,.3,.026,.075,.05,0,0,s*.35)]),
+ [new T.TorusGeometry(.075,.014,6,16),'#9a2a2a',MX(0,.52,.23,1,1,1,1.2,0,0)],[blob(6,4),'#d8b040',MX(0,.45,.29,.014)]]),
+ {col:'#c8a070',paw:'#efe4d0',r0:.028,r1:.04,lh:.3,pos:[[.08,.2],[-.08,.2],[.08,-.2],[-.08,-.2]]},
+ tailGeo([[0,0,0],[0,.06,-.08],[0,.16,-.1],[0,.22,-.04]],.025,.012,()=>DT),[0,.47,-.27]);
 const CAT={g:cat,sched:[[6,'bakery',1.4],[11,'market',-1.3],[15,'well',1.7],[20,'mirahome',1.2]],sp:1.2},DOG={g:dog,sp:3};
 function beastMove(B_,tx,tz,dt,speed,idle){const g=B_.g,dx=tx-g.position.x,dz=tz-g.position.z,d=Math.hypot(dx,dz),u=g.userData;let mv=false;
  if(d>.25){const s=Math.min(d,(d>4?speed*1.6:speed)*dt);g.position.x+=dx/d*s;g.position.z+=dz/d*s;collide(g.position,.25);let a=Math.atan2(dx,dz)-g.rotation.y;a=Math.atan2(Math.sin(a),Math.cos(a));g.rotation.y+=a*Math.min(1,dt*6);mv=true;}
- u.ph=(u.ph||0)+(mv?dt*speed*7:0);u.legs.forEach((l,i)=>l.rotation.x=mv?Math.sin(u.ph+(i===0||i===3?0:Math.PI))*.6:0);
+ u.ph=(u.ph||0)+(mv?dt*speed*7:0);if(u.tail){u.tw=(u.tw||0)+dt*(mv?7:2.2);u.tail.rotation.y=Math.sin(u.tw)*(speed>2?.55:.3);u.tail.rotation.x=speed>2?-.2+Math.sin(u.tw*2)*.05:0;}u.legs.forEach((l,i)=>l.rotation.x=mv?Math.sin(u.ph+(i===0||i===3?0:Math.PI))*.6:0);
  u.lie=(u.lie||0)+((idle&&!mv?1:0)-(u.lie||0))*Math.min(1,dt*2);u.body.position.y=-u.lie*.12;u.legs.forEach(l=>l.scale.y=1-u.lie*.6);return mv;}
 
 /* daily events you can witness: the journal remembers them */
@@ -1684,7 +1752,7 @@ function updLife(dt,t){
   else if(q.m==='land'||q.m==='toR'){const dx=q.tx-q.x,dz=q.tz-q.z,dy=q.ty-q.y,d=Math.hypot(dx,dy,dz);if(d<.15){q.m=q.m==='toR'?'r':'g';q.y=q.ty;q.t=1;}else{const s=Math.min(d,6*dt);q.x+=dx/d*s;q.y+=dy/d*s;q.z+=dz/d*s;q.h=Math.atan2(dx,dz);}}
   const air=q.m==='fly'||q.m==='land'||q.m==='toR',fl=air?Math.sin(t*22+i)*.9:.05,pk=q.m==='g'&&!q.w?Math.abs(Math.sin(t*8+i*1.7))*.5:0;
   dummy.position.set(q.x,q.y,q.z);dummy.rotation.set(pk,q.h,0);dummy.scale.setScalar(1);dummy.updateMatrix();PIGB.setMatrixAt(i,dummy.matrix);
-  for(const [M_,s] of[[PIGL,1],[PIGR,-1]]){_m.makeRotationZ(s*fl);_m2.makeScale(s,1,1);_m.multiply(_m2);_m2.makeTranslation(0,.14,0);_m2.multiply(_m);M_.setMatrixAt(i,_m.multiplyMatrices(dummy.matrix,_m2));}});
+  for(const [M_,s] of[[PIGL,1],[PIGR,-1]]){_m.makeRotationZ(s*(air?fl:-.38));_m2.makeScale(s,1,1);_m.multiply(_m2);_m2.makeRotationY(air?0:s*1.5);_m2.multiply(_m);_m.makeTranslation(s*(air?.03:.05),air?.14:.15,air?0:.06);_m.multiply(_m2);M_.setMatrixAt(i,_m2.multiplyMatrices(dummy.matrix,_m));}});
  if(flushed)flutter(room?0:.7);
  PIGB.instanceMatrix.needsUpdate=PIGL.instanceMatrix.needsUpdate=PIGR.instanceMatrix.needsUpdate=true;
  // the cat keeps its own schedule; the dog follows Otto
