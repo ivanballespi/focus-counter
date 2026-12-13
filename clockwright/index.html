@@ -38,6 +38,9 @@ kbd{font:13px Alegreya,serif;opacity:.7;margin-left:6px}
 #who{font:400 21px 'IM Fell English',Georgia,serif;color:#a6e6d2}
 #say{margin:4px 0 6px;font-size:18px;min-height:3.2em}
 #dlg small{opacity:.6;font-size:13px}
+#opts{display:flex;flex-direction:column;gap:6px;margin:2px 0 6px}#opts button{text-align:left;font-size:16px;padding:6px 12px}#opts button:hover{border-color:var(--brass)}
+.lab.g{color:#ff9a86}
+.clue.s{border-color:#b48ad8}.clue.s em{color:#c8a4e8}
 .lab{position:fixed;left:0;top:0;transform:translate(-50%,-100%);font:400 16px 'IM Fell English',Georgia,serif;text-shadow:0 1px 2px #000,0 0 8px #000;pointer-events:none;white-space:nowrap}
 #toast{position:fixed;top:88px;left:50%;transform:translateX(-50%);background:var(--panel);border:2px solid var(--hot);border-radius:8px;padding:8px 16px;opacity:0;transition:opacity .4s;pointer-events:none;width:max-content;max-width:calc(100% - 32px);text-align:center}
 #toast.on{opacity:1}
@@ -88,7 +91,7 @@ kbd{font:13px Alegreya,serif;opacity:.7;margin-left:6px}
   </div>
   <div id="cross"></div>
   <div id="prompt" hidden></div>
-  <div id="dlg" hidden><b id="who"></b><p id="say"></p><small>E, Space or tap to continue</small></div>
+  <div id="dlg" hidden><b id="who"></b><p id="say"></p><div id="opts" hidden></div><small id="dlgS">E, Space or tap to continue</small></div>
   <div id="joy"><i></i></div>
   <button id="act" type="button" aria-label="Talk or examine">E</button>
 </div>
@@ -142,8 +145,8 @@ const cam=new T.PerspectiveCamera(50,1,.3,600);
 const rtS=new T.WebGLRenderTarget(4,4);
 const hist=[new T.WebGLRenderTarget(4,4),new T.WebGLRenderTarget(4,4)];
 const vs='varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
-const postM=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{tS:{value:null},tP:{value:null},res:{value:new T.Vector2(4,4)},flash:{value:0}},vertexShader:vs,fragmentShader:`
-uniform sampler2D tS,tP;uniform vec2 res;uniform float flash;varying vec2 v;
+const postM=new T.ShaderMaterial({depthTest:false,depthWrite:false,uniforms:{tS:{value:null},tP:{value:null},res:{value:new T.Vector2(4,4)},flash:{value:0},sat:{value:1}},vertexShader:vs,fragmentShader:`
+uniform sampler2D tS,tP;uniform vec2 res;uniform float flash,sat;varying vec2 v;
 vec3 br(vec2 o){return max(texture2D(tS,v+o/res).rgb-.74,0.);}
 void main(){
  vec3 c=texture2D(tS,v).rgb;
@@ -151,6 +154,7 @@ void main(){
  c+=g*.26;
  vec3 p=texture2D(tP,v).rgb;
  c=max(c,p*.74-.05);
+ c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,sat);
  vec2 q=v-.5;c*=1.-dot(q,q)*.65;
  c=mix(c,vec3(1.,.97,.9),flash);
  vec2 f=floor(v*res);float x=mod(f.x,2.),y=mod(f.y,2.);
@@ -521,7 +525,8 @@ function cluster(cx,cy,cz,r,n,card,tint,cy0){for(let i=0;i<n;i++){
 function branch(par,x0,y0,z0,dx,dy,dz,len,r0,r1){const m=new T.Mesh(new T.CylinderGeometry(r1,r0,len,6,1),barkM);_v.set(dx,dy,dz).normalize();m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),_v);m.position.set(x0+_v.x*len/2,y0+_v.y*len/2,z0+_v.z*len/2);par.add(m);return[x0+_v.x*len,y0+_v.y*len,z0+_v.z*len];}
 const woodG=new T.Group();scene.add(woodG);
 const TINTS=[[.82,.95,.72],[.95,1,.75],[.75,.9,.7],[1,.96,.7],[.85,1,.85]];
-function tree(x,z,s,fruit){const y0=hgt(x,z),th=(1.9+rnd()*.5)*s,lx=(rnd()-.5)*.25,lz=(rnd()-.5)*.25,tint=TINTS[rnd()*TINTS.length|0];
+const TREEPOS=[];
+function tree(x,z,s,fruit){const y0=hgt(x,z),th=(1.9+rnd()*.5)*s;TREEPOS.push([x,z,y0+th*1.7]);const lx=(rnd()-.5)*.25,lz=(rnd()-.5)*.25,tint=TINTS[rnd()*TINTS.length|0];
  const top=branch(woodG,x,y0-.2,z,lx,1,lz,th+.2,.28*s,.17*s);
  // root flare
  const fl=new T.Mesh(new T.CylinderGeometry(.27*s,.42*s,.35*s,7),barkM);fl.position.set(x,y0+.12*s,z);woodG.add(fl);
@@ -711,6 +716,7 @@ function person(look){
  if(look.hat==='cap'){const k=P(look.capC||'#4a4636');const y=headTop-.06;const c=at('head',new T.Mesh(new T.SphereGeometry(.104,14,8,0,6.283,0,Math.PI/2),k),0,y,hx.z);c.scale.set(1,.62,1.06);at('head',new T.Mesh(new T.CylinderGeometry(.13,.13,.01,16,1,false,-1.1,2.2),k),0,y+.005,hx.z+.02);}
  if(look.hat==='straw'){const k=P('#d8c070');const y=headTop-.04;at('head',new T.Mesh(new T.CylinderGeometry(.24,.24,.012,22),k),0,y,hx.z);at('head',new T.Mesh(new T.CylinderGeometry(.1,.11,.11,16),k),0,y+.055,hx.z);at('head',new T.Mesh(new T.CylinderGeometry(.112,.112,.025,16),P('#8a3a2a')),0,y+.02,hx.z);}
  if(look.hammer){const wr=W(BI('wrist.R'));at('wrist.R',new T.Mesh(new T.CylinderGeometry(.012,.014,.34,6),P('#6a4a2a')),wr.x-.01,wr.y-.17,wr.z+.02);at('wrist.R',new T.Mesh(new T.BoxGeometry(.05,.05,.14),P('#3a3a40',{shininess:40})),wr.x-.01,wr.y-.33,wr.z+.02);}
+ if(look.hammer)u.hammer=B['wrist.R'].children.slice(-2);
  if(look.pole){const wr=W(BI('wrist.R'));const L0=wr.y+1.1;at('wrist.R',new T.Mesh(new T.CylinderGeometry(.012,.014,L0,6),P('#5a4028')),wr.x-.02,L0/2-.08,wr.z+.03);const hk=at('wrist.R',new T.Mesh(new T.TorusGeometry(.05,.008,5,10,Math.PI*1.5),P('#2a2a2a')),wr.x-.02,L0-.03,wr.z+.03);}
  if(look.satchel){const [r0]=radAt(waistY-.03);at('root',new T.Mesh(new T.BoxGeometry(.06,.2,.24),P('#7a5030')),r0+.04,waistY-.06,hipW.z);const st=at('spine03',new T.Mesh(new T.TorusGeometry(.2,.008,4,18),P('#5a3a20')),0,W(BI('spine03')).y,W(BI('spine03')).z);st.rotation.set(0,Math.PI/2,.6);}
  if(look.goggles){const y=eyeY+.065,z=C.eyeL[2]*S+.012,br=P('#c9a45c',{shininess:60,specular:'#886a30'}),gl=new T.MeshPhongMaterial({color:'#8adcea',shininess:90,specular:'#fff',emissive:'#103038'});
@@ -904,8 +910,10 @@ function toast(t){tq.push(t);if(!tBusy)nextToast();}
 function nextToast(){const el=$('toast'),t=tq.shift();if(!t){tBusy=false;return;}tBusy=true;el.textContent=t;el.classList.add('on');setTimeout(()=>{el.classList.remove('on');setTimeout(nextToast,450);},2700);}
 function addClue(id){if(S.clues.includes(id))return;S.clues.push(id);const c=CLUES[id];toast((c.mem?'New memory: ':'New clue: ')+c.t);chime();}
 let D=null;
-function say(who,pages,after){const moods=[];pages=pages.filter(Boolean).map(t=>{const m=/^\{(\w+)\}\s*/.exec(t);moods.push(m?m[1]:null);return m?t.slice(m[0].length):t;});D={who,pages,moods,i:0,n:0,after};$('dlg').hidden=false;$('who').textContent=who;$('say').textContent='';$('prompt').hidden=true;blip(520,.04);}
-function advance(){const pg=D.pages[D.i];if(D.n<pg.length){D.n=pg.length;$('say').textContent=pg;return;}D.i++;D.n=0;$('say').textContent='';if(D.i>=D.pages.length){if(D.npc)D.npc.g.userData.face.mood=null;$('dlg').hidden=true;const a=D.after;D=null;if(a)a();}else blip(600,.03);}
+function say(who,pages,after){const moods=[];pages=pages.filter(Boolean).map(t=>{const m=/^\{(\w+)\}\s*/.exec(t);moods.push(m?m[1]:null);return m?t.slice(m[0].length):t;});D={who,pages,moods,i:0,n:0,after};$('opts').hidden=true;$('dlgS').hidden=false;$('dlg').hidden=false;$('who').textContent=who;$('say').textContent='';$('prompt').hidden=true;blip(520,.04);}
+function advance(){const pg=D.pages[D.i];if(D.ch&&D.i===D.pages.length-1){if(D.n<pg.length){D.n=pg.length;$('say').textContent=pg;}showOpts();return;}if(D.n<pg.length){D.n=pg.length;$('say').textContent=pg;return;}D.i++;D.n=0;$('say').textContent='';if(D.i>=D.pages.length){if(D.npc)D.npc.g.userData.face.mood=null;$('dlg').hidden=true;const a=D.after;D=null;if(a)a();}else blip(600,.03);}
+function showOpts(){if(D.optsOn)return;D.optsOn=true;$('opts').innerHTML=D.ch.map((c,i)=>`<button type="button" data-i="${i}">${i+1}. ${c.t}</button>`).join('');$('opts').hidden=false;$('dlgS').hidden=true;}
+function pick(i){if(!D||!D.optsOn||!D.ch[i])return;const c=D.ch[i];$('opts').hidden=true;$('dlgS').hidden=false;if(D.npc)D.npc.g.userData.face.mood=null;$('dlg').hidden=true;const a=D.after;D=null;blip(400,.04);if(a)a();if(c.fn)c.fn();}
 let cardOpen=false;
 function card(t,p,s,btn){const c=$('card');$('cardT').textContent=t;$('cardP').textContent=p;$('cardS').textContent=s||'';$('cardB').hidden=!btn;c.hidden=false;requestAnimationFrame(()=>requestAnimationFrame(()=>c.style.opacity=1));cardOpen=true;}
 function closeCard(){const c=$('card');c.style.opacity=0;setTimeout(()=>{if(!cardOpen)c.hidden=true;},1000);cardOpen=false;}
@@ -915,8 +923,8 @@ function renderJ(){
  $('jLoop').textContent=`Loop ${S.loop}. ${S.clues.length} of ${Object.keys(CLUES).length} clues found.`;
  $('jRows').innerHTML=NPC.map(n=>{const k=S.seen[n.id]||[],met=k.length>0;const segs=n.sched.map((s,i)=>{const e=n.sched[i+1]?n.sched[i+1][0]:24,kn=k.includes(i),lb=spots[s[1]].label;return `<div class="seg ${kn?'k':'u'}" style="width:${(e-s[0])/18*100}%"${kn?` title="${lb}, ${fmt(s[0])} to ${fmt(e)}"`:''}>${kn?lb:'?'}</div>`;}).join('');return `<div class="row"><div><b>${met?n.name:'Unknown'}</b><small>${met?n.role:'Not met yet'}</small></div><div class="bar">${segs}</div></div>`;}).join('');
  $('jEv').innerHTML=S.events.length?S.events.slice().sort((a,b)=>(EVT[a].t==='00:00'?'24':EVT[a].t).localeCompare(EVT[b].t==='00:00'?'24':EVT[b].t)).map(id=>`<div class="clue${id==='potsaved'?' m':''}"><b>${EVT[id].t}</b><p>${EVT[id].d}</p></div>`).join(''):'<p class="n">Nothing yet. Watch the village.</p>';
- $('jInv').innerHTML=S.inv.length?S.inv.map(id=>`<div class="clue"><b>${ITEMS[id].t}</b><p>${ITEMS[id].d}</p></div>`).join(''):'<p class="n">Empty.</p>';
- $('jClues').innerHTML=S.clues.length?S.clues.map(id=>{const c=CLUES[id];return `<div class="clue${c.mem?' m':''}"><b>${c.t}</b>${c.mem?'<em>Memory</em>':''}<p>${c.d}</p></div>`;}).join(''):'<p class="n">Nothing yet. Talk to people, and try again at different hours.</p>';
+ $('jInv').innerHTML=(S.inv.length?S.inv.map(id=>`<div class="clue"><b>${ITEMS[id].t}</b><p>${ITEMS[id].d}</p></div>`).join(''):'<p class="n">Empty.</p>')+(()=>{const gs=Object.keys(S.grudge).map(id=>npcBy(id)).filter(n=>(S.seen[n.id]||[]).length).map(n=>n.name);return (gs.length?`<p class="n" style="color:#ff9a86">Today, ${gs.join(', ')} won't speak to you.</p>`:'')+(S.infamy?'<p class="n" style="color:#ff9a86">The whole village is talking about you.</p>':'');})();
+ $('jClues').innerHTML=S.clues.length?S.clues.map(id=>{const c=CLUES[id];return `<div class="clue${c.mem?' m':''}${c.sec?' s':''}"><b>${c.t}</b>${c.mem?'<em>Memory</em>':''}${c.sec?'<em>Secret</em>':''}<p>${c.d}</p></div>`;}).join(''):'<p class="n">Nothing yet. Talk to people, and try again at different hours.</p>';
 }
 const tk=$('ticks');for(let i=0;i<12;i++){const a=i/12*Math.PI*2,l=i%3?3:6;tk.insertAdjacentHTML('beforeend',`<line x1="${32+Math.sin(a)*(25-l)}" y1="${32-Math.cos(a)*(25-l)}" x2="${32+Math.sin(a)*25}" y2="${32-Math.cos(a)*25}" stroke="#5a4020" stroke-width="${i%3?1.5:2.5}"/>`);}
 const labs=NPC.map(()=>{const d=document.createElement('div');d.className='lab';d.hidden=true;$('labs').appendChild(d);return d;});
@@ -954,7 +962,8 @@ const LINES2={
   return{p:["{tired}Up with the rooster, down with the sun. Night, apprentice."]};},
 };
 function lines(n){
- const h=S.h,sp=n.sched[slotOf(n)][1],m=id=>S.clues.includes(id);
+ const h=S.h,sp=keyOf(n),m=id=>S.clues.includes(id);
+ {const x=LINES3[n.id]&&LINES3[n.id](sp,h,m);if(x)return x;}
  if(LINES2[n.id])return LINES2[n.id](sp,h,m);
  if(n.id==='mira'){
   if(sp==='bakery'&&h<11)return{p:["{happy}Morning, apprentice! The bread's still warm.","{thinking}Strange... I could swear I pulled this exact loaf out of the oven yesterday."]};
@@ -970,8 +979,8 @@ function lines(n){
  if(n.id==='hensley'){
   if(sp==='hall'){
    if(S.key)return{p:["{worried}You have the key. Do what Aldous asked of you. And be careful, apprentice."]};
-   if(has('note'))return{p:["{surprise}Where did you get that note? That's Aldous's hand...","{sad}'Count the bells.' He said those exact words to me, the night he left. 'When the bell rings wrong, give the key to my apprentice.'","{tired}Well. Here. Take it, before I change my mind."],act:()=>take('key')};
-   if(m('thirteen'))return{p:["{surprise}Thirteen tolls? Tobias told you that?","{worried}...","{sad}Aldous gave me this key the night he left. He said: 'When the bell rings wrong, give it to my apprentice.'","{tired}I thought he was raving. Here. Take it."],act:()=>take('key')};
+   if(has('note'))return{p:["{surprise}Where did you get that note? That's Aldous's hand...","{sad}'Count the bells.' He said those exact words to me, the night he left. 'When the bell rings wrong, give the key to my apprentice.'","{tired}Well. Here. Take it, before I change my mind."],act:()=>take('key',1)};
+   if(m('thirteen'))return{p:["{surprise}Thirteen tolls? Tobias told you that?","{worried}...","{sad}Aldous gave me this key the night he left. He said: 'When the bell rings wrong, give it to my apprentice.'","{tired}I thought he was raving. Here. Take it."],act:()=>take('key',1)};
    return{p:["{stern}The tower is closed, apprentice. By order of the Mayor.","{smug}That's me. I'm the Mayor."]};
   }
   if(sp==='tavern')return{p:["{laugh}A toast! To another perfectly ordinary day in Hollowmere!",m('thirteen')&&!S.key?"{surprise}...Did you say something about the bell? Come and see me at the town hall. Tomorrow. Er... today.":"{happy}Same as yesterday. Same as tomorrow. Ha!"]};
@@ -984,12 +993,21 @@ function lines(n){
  return{p:["{sly}Shh! I'm supposed to be asleep."]};
 }
 function talk(n){
- const r=lines(n),sl=slotOf(n),a=S.seen[n.id]||(S.seen[n.id]=[]);let upd=false;const before=a.includes(sl);
- if(n.minor&&before&&S.loop>1&&!r.clue&&Math.random()<.45)r.p=r.p.concat(["{thinking}...Strange. I feel like I've told you that before."]);
- if(!a.includes(sl)){a.push(sl);upd=true;}
+ const g=S.grudge[n.id],bad=!!(g||(S.infamy&&n.id!=='wren'));let r;
+ if(g)r={p:[g.v?`{angry}I know you ${g.t}. Get out of my sight.`:`{stern}I saw what you did. You ${g.t}.`,"{angry}I've nothing to say to you."]};
+ else if(bad)r={p:[`{stern}Everyone's talking about you. They say you ${S.infamy}.`,"{angry}I've nothing to say to you. Leave me be."]};
+ else r=lines(n);
+ const sl=slotOf(n),a=S.seen[n.id]||(S.seen[n.id]=[]);let upd=false;const before=a.includes(sl);
+ if(!bad){
+  if(S.infamy&&n.id==='wren')r.p=[`{sly}Everyone says you ${S.infamy}. Best thing that's happened here in ages.`].concat(r.p);
+  if(S.wronged[n.id]&&!S.memSaid[n.id]){S.memSaid[n.id]=1;r.p=[`{worried}Have we met? Last night I dreamt that you ${S.wronged[n.id]}.`,"{thinking}Silly. I don't even know you. ...Do I?"].concat(r.p);}
+  else if(before&&S.loop>1&&!r.clue&&Math.random()<Math.min(.8,.2+S.loop*.1))r.p=r.p.concat(["{thinking}...Strange. I feel like I've told you that before."]);
+  if(!before&&keyOf(n)===n.sched[sl][1]){a.push(sl);upd=true;}
+ }
  n.talking=true;
  say(n.name,r.p,()=>{n.talking=false;if(upd)toast(`Journal: ${n.name}'s routine updated`);if(r.clue)addClue(r.clue);if(r.act)r.act();});
  D.npc=n;
+ if(!bad){const o=OPTS(n);if(o.length)D.ch=[{t:'Say goodbye'}].concat(o);}
 }
 function useDoor(){
  if(!S.key)return say('Tower door',["Locked tight. A brass plate reads: A. Corvin, Clockwright.","High above you, the great clock is frozen at 11:59."]);
@@ -1110,7 +1128,7 @@ const ITEMS={
 };
 const ITEMOBJ=[];
 const has=id=>(S.inv||[]).includes(id);
-function take(id){if(has(id))return;(S.inv||(S.inv=[])).push(id);if(id==='key')S.key=true;toast('Taken: '+ITEMS[id].t+'. It will not survive midnight.');chime();}
+function take(id,given){if(has(id))return;(S.inv||(S.inv=[])).push(id);if(id==='key'||id==='spare')S.key=true;const it=ITEMS[id];if(!given&&it.owner)crime(it.owner,it.me,it.other);toast('Taken: '+ITEMS[id].t+'. It will not survive midnight.');chime();}
 function lanternMesh(glassM){const g=new T.Group();const fr=L({color:'#2a2218'});box(.2,.03,.2,fr,0,0,0,g);box(.16,.22,.16,glassM,0,.13,0,g);for(const sx of[-1,1])for(const sz of[-1,1])box(.025,.24,.025,fr,sx*.085,.13,sz*.085,g);const cap=new T.Mesh(new T.ConeGeometry(.14,.1,4),fr);cap.position.y=.29;cap.rotation.y=.785;g.add(cap);const ring=new T.Mesh(new T.TorusGeometry(.05,.008,5,12),fr);ring.position.y=.37;g.add(ring);return g;}
 const lampGlassM=L({color:'#ffd890',emissive:'#e88a30',emissiveIntensity:.9,transparent:true,opacity:.92});
 // an object in a room that can be taken; vis() says when it is there
@@ -1321,16 +1339,15 @@ mkRoom('post',{w:6,d:5,h:3,wall:'#ead8bc',wins:[['L',0],['R',0],['B',-1.6]],npc:
 mkRoom('farm',{w:8,d:6,h:3,wall:'#e8d8bc',wins:[['L',-.5],['R',.6],['B',-2.2],['B',2.2]],npc:{otto:[2.4,.3,-Math.PI/2],pip:[-1.3,1.3,2.4]},
  build:r=>{const {w,d}=r;fireplace(r,-1.4,-d/2+.35,0,true);{const c=new T.Mesh(new T.SphereGeometry(.3,10,8,0,6.283,Math.PI*.35,Math.PI*.65),ironM);c.position.set(-1.4,.6,-d/2+.8);r.g.add(c);}
   table(r,.6,.3,0,2.4,1,.78);for(const s of[-1,1])for(const k of[-.6,.6])chair(r,.6+k,.3+s*.75,s>0?Math.PI:0);for(let i=0;i<3;i++)loaf(r,.2+i*.35,.8,.3);
-  {const p=pc(r,0,0,0);cyl(.22,.2,.12,10,L({color:'#b8946c'}),1.4,.85,.2,r.g);for(let i=0;i<7;i++){const e=new T.Mesh(new T.SphereGeometry(.05,8,6),L({color:'#f4ecdc'}));e.scale.y=1.3;e.position.set(1.4+Math.cos(i)*.1,.94,.2+Math.sin(i)*.1);r.g.add(e);}}
+  {const p=pc(r,0,0,0);cyl(.22,.2,.12,10,L({color:'#b8946c'}),1.4,.85,.2,r.g);for(let i=0;i<7;i++){const e=new T.Mesh(new T.SphereGeometry(.05,8,6),L({color:'#f4ecdc'}));e.scale.y=1.3;e.position.set(1.4+Math.cos(i)*.1,.94,.2+Math.sin(i)*.1);(r.eggs||(r.eggs=new T.Group(),r.g.add(r.eggs),r.eggs)).add(e);}}
   {const p=pc(r,w/2-.5,-1.6,0);cyl(.18,.22,.9,10,L({map:woodT,color:'#b89070'}),0,.45,0,p);cyl(.02,.02,.6,5,woodLM,0,1.1,0,p);solc(r,w/2-.5,-1.6,.3);}
   for(const [x,z] of[[-w/2+.5,1.8],[-w/2+.5,1.1]])sack(r,x,z);shelf(r,w/2-.22,1,-Math.PI/2,1.6,1.8,'jars');herbs(r,-.5,-1);herbs(r,1.5,-1.2);
   {const h=new T.Mesh(new T.SphereGeometry(.18,8,6),L({color:'#a8584a'}));h.scale.set(1,1.6,.9);h.position.set(.4,r.h-.6,-1.6);r.g.add(h);}
   bed(r,-w/2+.65,-.4,0,.9,1.7,'#8a9a5a');hanging(r,.6,.3,'lantern');rug(r,.6,.3,0,3.4,2,'#8a5a3a');
-  rt(r,1.4,.2,1.4,'the egg basket',["Seven eggs. There are always seven eggs."]);
   rt(r,w/2-.5,-1.6,1.4,'the butter churn',["Half-churned. Pip was meant to finish it yesterday. And the day before."]);}});
 
 // house doors lead in
-DOORS.forEach(dd=>{if(INT[dd.id])things.push({x:dd.x,z:dd.z,r:2,label:dd.label||'the house',verb:'Enter',use:()=>enterRoom(dd.id)});});
+DOORS.forEach(dd=>{if(INT[dd.id])things.push({x:dd.x,z:dd.z,r:2,label:dd.label||'the house',verb:'Enter',use:()=>tryEnter(dd.id)});});
 
 function showRoom(r){Object.values(INT).forEach(q=>q.g.visible=q===r);
  if(r){hearthL.position.copy(r.hearth||new T.Vector3(r.ox,Y0+1,r.oz));roomL.position.set(r.ox,Y0+r.h-.7,r.oz);winL.position.copy(r.win);}}
@@ -1455,11 +1472,11 @@ const ROUTES={
  ROUTES['@letters'].P=keys.map(k=>[spots[k].x,spots[k].z,k,((Math.atan2(spots[k].x,spots[k].z)-a0)+12.566)%6.283]).sort((a,b)=>a[3]-b[3]).concat([[spots.post.x,spots.post.z]]);
  ROUTES['@tag'].P=Array.from({length:10},(_,i)=>{const a=i/10*6.283;return[14.5+Math.cos(a)*3.4,23.6+Math.sin(a)*2.4];});
  for(const k in ROUTES){const q=ROUTES[k].P[0];spots[k]={x:q[0],z:q[1],label:ROUTES[k].label};}}
-function routeInit(n,key){const R_=ROUTES[key];n.rk=key;n.ri=R_.start?R_.start(n):0;n.rdone=false;
+function routeInit(n,key){const R_=ROUTES[key];if(R_.mk)R_.P=R_.mk();n.rk=key;n.ri=R_.start?R_.start(n):0;n.rdone=false;
  if(key==='@lampsOn')lamps.forEach(l=>l.want=0);if(key==='@lampsOff')lamps.forEach(l=>l.want=1);}
-function updLamps(dt){const sil=NPC.find(n=>n.id==='silas'),k=sil.sched[slotOf(sil)][1];
+function updLamps(dt){const sil=NPC.find(n=>n.id==='silas'),k=keyOf(sil),tt=performance.now()/1000;
  if(k!=='@lampsOn'&&k!=='@lampsOff'){const w=(S.h>=19.5||S.h<6)?1:0;lamps.forEach(l=>l.want=w);}
- lamps.forEach(l=>{l.on+=(l.want-l.on)*Math.min(1,dt*2.5);if(l.light)l.light.intensity=night*1.7*l.on;l.mat.emissiveIntensity=night*1.4*l.on+.04;});}
+ lamps.forEach((l,i)=>{if(l.snuffed)l.want=0;l.on+=(l.want-l.on)*Math.min(1,dt*(l.snuffed?9:2.5));const fk=l.broken?(Math.sin(tt*17+i)>.55||Math.sin(tt*2.3+i)>.8?.15:1):1;if(l.light)l.light.intensity=night*1.7*l.on*fk;l.mat.emissiveIntensity=night*1.4*l.on*fk+.04;});}
 
 /* small models with vertex colours, merged into one geometry */
 const vcM=L({vertexColors:true});
@@ -1535,7 +1552,7 @@ const sparkN=40,sparkG=new T.BufferGeometry(),sparkP=new Float32Array(sparkN*3),
 for(let i=0;i<sparkN;i++){sparkV.push([0,0,0,0]);sparkP[i*3+1]=-99;}
 const sparks=new T.Points(sparkG,new T.PointsMaterial({color:'#ffb050',size:.07,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));sparks.frustumCulled=false;scene.add(sparks);
 let sparkI=0;function sparkBurst(p){for(let k=0;k<12;k++){const i=sparkI++%sparkN,a=Math.random()*6.283,s=1+Math.random()*2.5;sparkV[i]=[Math.cos(a)*s,2+Math.random()*2.5,Math.sin(a)*s,.4+Math.random()*.4];sparkP[i*3]=p.x;sparkP[i*3+1]=p.y;sparkP[i*3+2]=p.z;}}
-function npcAct(n,mv,dt){if(n.id!=='bram')return;const u=n.g.userData,key=n.sched[slotOf(n)][1];
+function npcAct(n,mv,dt){if(n.id!=='bram')return;const u=n.g.userData,key=keyOf(n);
  const work=key==='anvil'&&!mv&&!n.talking&&!n.inRoom&&Math.hypot(n.g.position.x-spots.anvil.x,n.g.position.z-spots.anvil.z)<1&&S.phase==='play';
  u.hw=(u.hw||0)+((work?1:0)-(u.hw||0))*Math.min(1,dt*4);if(u.hw<.02)return;
  if(work){turn(n.g,spots.anvil.face,dt);const prev=u.hp||0;u.hp=(prev+dt/1.05)%1;if(prev<.74&&u.hp>=.74||prev>u.hp&&.74>prev){if(!(D&&D.npc===n)&&!jOpen){const v=outV(forgeFX.anvil.x,forgeFX.anvil.z,38);clang(v);sparkBurst(forgeFX.anvil);}}}
@@ -1552,7 +1569,7 @@ function updLife(dt,t){
  forgeFX.light.intensity=.7+Math.sin(t*13)*.1+Math.sin(t*7)*.08+night*.4;
  for(let i=0;i<sparkN;i++){const v=sparkV[i];if(v[3]<=0){sparkP[i*3+1]=-99;continue;}v[3]-=dt;v[1]-=9.8*dt;sparkP[i*3]+=v[0]*dt;sparkP[i*3+1]=Math.max(.02,sparkP[i*3+1]+v[1]*dt);sparkP[i*3+2]+=v[2]*dt;}sparkG.attributes.position.needsUpdate=true;
  // carts come and go with their owners
- produceCart.visible=h>=8.4&&h<16.2;flowerCart.visible=(h>=8.8&&h<12)||(h>=14.3&&h<18);
+ produceCart.visible=h>=8.4&&h<16.2&&keyOf(npcBy('otto'))!=='@hens';flowerCart.visible=(h>=8.8&&h<12)||(h>=14.3&&h<18);
  // the falling flowerpot
  if(POT.st==='shelf'&&!S.potSaved){potFX.g.rotation.z=h>=10.3&&h<11?Math.sin(t*9)*.09*Math.min(1,(h-10.3)*3):0;if(h>=11){POT.st='fall';POT.ft=0;}}
  if(POT.st==='fall'){POT.ft+=dt;potFX.g.position.y=potFX.p0.y-4.9*POT.ft*POT.ft;potFX.g.rotation.x+=dt*5;if(potFX.g.position.y<=.1){POT.st='broken';potFX.g.visible=false;potFX.shards.forEach(s=>s.visible=true);crash(outV(potFX.ground.x,potFX.ground.z,40));if(outNear(potFX.ground.x,potFX.ground.z,30))witness('pot');}}
@@ -1569,15 +1586,16 @@ function updLife(dt,t){
   const br=npcBy('bram');if((br.g.userData.hw||0)>.5&&outNear(spots.anvil.x,spots.anvil.z,30))witness('forge');
   if(room&&room.id==='tavern'&&br.inRoom==='tavern'&&h>=18.5)witness('fiddle');}
  // fiddle at the Brass Owl
- {const br=npcBy('bram'),on=play&&br.inRoom==='tavern'&&h>=18.5&&!(D&&D.npc===br);fiddle(dt,on?(room&&room.id==='tavern'?(OV?.35:1):room?0:outV(spots.tavern.x,spots.tavern.z,20)*.6):0);}
+ {const br=npcBy('bram'),on=play&&br.inRoom==='tavern'&&h>=18.5&&!S.sab.hammer&&!(D&&D.npc===br);fiddle(dt,on?(room&&room.id==='tavern'?(OV?.35:1):room?0:outV(spots.tavern.x,spots.tavern.z,20)*.6):0);}
  // hens
  hens.forEach((c,i)=>{c.t-=dt;let sp=0;const dpl=room?99:Math.hypot(pp.x-c.x,pp.z-c.z);
-  if(nightish){const dx=coopP.x-c.x,dz=coopP.z-c.z,d=Math.hypot(dx,dz);if(d>.3){c.h=Math.atan2(dx,dz);sp=.8;}else c.hid=1;}
+  if(nightish){const dx=coopP.x-c.x,dz=coopP.z-c.z,d=Math.hypot(dx,dz);if(d>.3){c.h=Math.atan2(dx,dz);sp=.8;}else{c.hid=1;c.loose=false;}}
   else{if(c.hid){c.hid=0;c.x=coopP.x;c.z=coopP.z;}
    if(dpl<1.7){c.h=Math.atan2(c.x-pp.x,c.z-pp.z);sp=2.4;if(Math.random()<dt*2)cluck(outV(c.x,c.z,15));}
    else{if(c.t<0){c.m=Math.random()<.5?0:1;c.t=.8+Math.random()*2.2;if(c.m===0)c.h+=(Math.random()-.5)*2.5;}sp=c.m===0?.55:0;if(Math.random()<dt*.04)cluck(outV(c.x,c.z,18)*.6);}
-   const dy=Math.hypot(c.x-yard.x,c.z-yard.z);if(dy>yard.r)c.h=Math.atan2(yard.x-c.x,yard.z-c.z);}
-  c.x+=Math.sin(c.h)*sp*dt;c.z+=Math.cos(c.h)*sp*dt;
+   if(c.loose){const ot=npcBy('otto').g.position;if(!npcBy('otto').inRoom&&Math.hypot(ot.x-c.x,ot.z-c.z)<1.8){c.h=Math.atan2(c.x-ot.x,c.z-ot.z);sp=2.2;}else if(sp&&sp<1)sp=1;if(Math.hypot(c.x,c.z)>40)c.h=Math.atan2(-c.x,-c.z);}
+   else{const dy=Math.hypot(c.x-yard.x,c.z-yard.z);if(dy>yard.r)c.h=Math.atan2(yard.x-c.x,yard.z-c.z);}}
+  c.x+=Math.sin(c.h)*sp*dt;c.z+=Math.cos(c.h)*sp*dt;if(c.loose)collide(c,.2);
   const pk=c.m===1&&sp===0?Math.abs(Math.sin(t*12+i))*.7:0;
   dummy.position.set(c.x,sp?Math.abs(Math.sin(t*14+i))*.03:0,c.z);dummy.rotation.set(pk,c.h,0);dummy.scale.setScalar(c.hid?0:1);dummy.updateMatrix();HENS.setMatrixAt(i,dummy.matrix);});
  HENS.instanceMatrix.needsUpdate=true;
@@ -1606,6 +1624,219 @@ function updLife(dt,t){
   beastMove(DOG,tx,tz,dt,DOG.sp,!!ot.inRoom||nightish);if(play&&!room&&Math.random()<dt*.03)bark(outV(dog.position.x,dog.position.z,25)*.7);}
 }
 function lifeReset(){potReset();S.potSaved=false;lastH=S.h;}
+
+/* ---------- consequences: people see what you do, remember it, and the day bends around it ---------- */
+Object.assign(ITEMS,{
+ eggs:{t:"Otto's eggs",d:'Seven eggs, still warm. There are always seven.',owner:'otto',me:'took my eggs',other:"stole Otto's eggs"},
+ letter2:{t:'The letter for tomorrow',d:'Addressed to "The Apprentice, The Workshop". Stamped DELIVER TOMORROW. In Aldous\'s hand.',owner:'rosa',me:'took a letter from my post office',other:'stole a letter from the post office'},
+ spare:{t:"Bram's spare key",d:'A rough copy of the tower key, forged from a wax mould. It turns stiffly, but it turns.'},
+ hammer:{t:"Bram's hammer",d:'Heavy, worn smooth at the grip. Bram will be looking for it.'},
+});
+ITEMS.key.owner='hensley';ITEMS.key.me='took the key from my hook';ITEMS.key.other="took the tower key from the Mayor's hook";
+Object.assign(CLUES,{
+ wax:{t:'The second key',d:'Aldous asked Bram to forge a second tower key from a wax mould, and to melt the mould after. Bram never did.',sec:1},
+ steam:{t:'The kettle at the post office',d:'Rosa steams open the village post and reads it before it goes out. Not that anything ever goes out.',sec:1},
+ tomorrow:{t:'A letter from Aldous',d:'"Apprentice. If you meet yourself on the tower stairs, do not let them reach the crank before you. One of you must wind it back. Only one." (the letter marked DELIVER TOMORROW)'},
+ dark:{t:'The lamps went out',d:'The night Aldous vanished, someone snuffed the street lamps so nobody would see who climbed the tower with him. (Silas, below the tower)',mem:1},
+ hens:{t:'Seven hens at the tower door',d:'The night the clock stopped, Otto found his hens at the tower door at midnight, all seven, staring up. (Otto, chasing his hens)',mem:1},
+ two:{t:'Two honey buns',d:'On his last evening, Aldous bought two honey buns instead of one. He was not alone. (Mira, for the eggs)',mem:1},
+});
+S.grudge={};S.wronged={};S.sab={lamps:0};S.used={};S.memSaid={};S.infamy=null;S.notice=null;
+
+// who can see you right now (asleep people see nothing)
+function watchers(){const p=player.position,rid=room?room.id:null;
+ return NPC.filter(n=>{if(n.inRoom!==rid)return false;if(rid&&(S.h>=23||S.h<6.1))return false;
+  const dx=p.x-n.g.position.x,dz=p.z-n.g.position.z,d=Math.hypot(dx,dz);if(d>(rid?11:13))return false;
+  if(!rid&&d>3){const a=n.g.rotation.y,dot=(dx*Math.sin(a)+dz*Math.cos(a))/d;if(dot<-.15)return false;}
+  return true;});}
+// a misdeed: if anyone sees it, they won't forget it today, and by an hour later everyone has heard
+function crime(victim,me,other){const w=watchers();if(!w.length)return false;
+ w.forEach(n=>{S.grudge[n.id]=n.id===victim?{t:me,v:1}:{t:other};});
+ if(!S.grudge[victim])S.grudge[victim]={t:me,v:1};
+ if(S.notice==null){S.notice=S.h;S.infamyWhat=other;}
+ toast(`${w.map(n=>(S.seen[n.id]||[]).length?n.name:'Someone').filter((v,i,a)=>a.indexOf(v)===i).join(' and ')} saw you.`);blip(180,.08,.4);return true;}
+const OWNER={bakery:'mira',post:'rosa',forge:'bram',farm:'otto',hall:'hensley',henhome:'hensley',mirahome:'mira',f1:'rosa',f2:'elsie',f3:'silas',wrenhome:'wren'};
+function tryEnter(id){const o=OWNER[id],n=o&&npcBy(o);
+ if(n&&n.inRoom===id&&(S.grudge[o]||(S.infamy&&o!=='wren')))return say(INT[id]?n.name:'Door',[`{angry}The door is barred from inside. ${n.name} shouts through it: "Not you! Go away!"`]);
+ enterRoom(id);}
+
+// routines bend: sabotage sends people off their usual paths
+const OVR={
+ bram:h=>S.sab.hammer&&((h>=9&&h<12.5)||(h>=13.5&&h<17.5))?'@search':null,
+ silas:h=>S.sab.lamps>=3&&h>=20&&h<23?(S.sab.relit?'towerside':'@relight'):null,
+ otto:h=>S.sab.hens&&h>=S.sab.hensT+.12&&h<20.5&&hens.some(c=>c.loose)?'@hens':null,
+};
+function keyOf(n){const o=OVR[n.id]&&OVR[n.id](S.h);return o||n.sched[slotOf(n)][1];}
+ROUTES['@search']={label:'Looking for his hammer',speed:3,loop:1,P:[[spots.anvil.x,spots.anvil.z],[spots.forge.x,spots.forge.z],[-12,-6],[-4,-10],[spots.hall.x-2,spots.hall.z],[6,8],[-8,12],[spots.anvil.x+1,spots.anvil.z+1]]};
+ROUTES['@relight']={label:'Relighting the lamps',speed:2.9,P:[[spots.towerside.x,spots.towerside.z,-1]],
+ mk:()=>lamps.map((l,i)=>{const d=Math.hypot(l.x,l.z)||1;return[l.x-l.x/d*.9,l.z-l.z/d*.9,i];}).filter(q=>lamps[q[2]].snuffed).concat([[spots.towerside.x,spots.towerside.z,-1]]),
+ reach:q=>{if(q[2]>=0){lamps[q[2]].snuffed=false;lamps[q[2]].want=1;}else S.sab.relit=true;}};
+ROUTES['@hens']={label:'Chasing his hens',speed:3.7,run:1,P:[[yard.x,yard.z]],
+ dyn:n=>{let b=null,bd=1e9;hens.forEach(c=>{if(!c.loose)return;const d=Math.hypot(c.x-n.g.position.x,c.z-n.g.position.z);if(d<bd){bd=d;b=c;}});
+  if(!b)return[yard.x,yard.z,null];return[b.x,b.z,()=>{b.loose=false;b.x=coopP.x+(Math.random()-.5);b.z=coopP.z+1+Math.random();cluck(outV(b.x,b.z,20));}];}};
+['@search','@relight','@hens'].forEach(k=>{const q=ROUTES[k].P[0];spots[k]={x:q[0],z:q[1],label:ROUTES[k].label};});
+
+// what people say when the day has gone differently
+const LINES3={
+ bram:(sp,h,m)=>{
+  if(sp==='@search')return{p:["{angry}My hammer! Have you seen my hammer? I left it on the anvil, like every day!","{thinking}It went missing once before. The night Master Aldous came to me asking for a favour.","{worried}A key. A second key to the tower, cast from a wax mould. He made me swear to melt the mould after.","{scared}...Forget I said that. Forget all of it."],clue:'wax'};
+  if(S.sab.hammer&&sp==='tavern')return{p:["{angry}No jig tonight. Some thief's got my hammer. A smith without his hammer is just a man with big arms."]};},
+ silas:(sp,h,m)=>{
+  if(sp==='@relight')return{p:["{angry}Someone's been snuffing my lamps. Pinched at the wick, not blown out. That's deliberate, that is."]};
+  if(sp==='towerside')return{p:["{worried}All relit. But I've seen this before, you know. Lamps snuffed out, one by one.","{scared}The night Master Aldous went up the tower, someone put my lamps out first. So nobody would see who climbed the stairs with him.","{thinking}I always thought it was Aldous himself. Now I'm not so sure."],clue:'dark'};},
+ otto:(sp,h,m)=>{
+  if(sp==='@hens')return{p:["{angry}Who opened my gate?! Come back here, you feathered fools!","{worried}They got out once before, you know. The night the clock stopped.","{scared}I found all seven at the tower door, at midnight. Standing in a row. Staring up the stairs, like they were waiting for somebody to come down."],clue:'hens'};
+  if(sp==='yard'&&has('eggs')&&!S.grudge.otto)return{p:["{surprise}No eggs! Not one! Seven eggs, every morning, as long as I can remember. Today, none.","{worried}Something's wrong with today. I can feel it in my boots."]};},
+ rosa:(sp,h,m)=>{
+  if(sp==='post'&&has('letter2')&&!S.grudge.rosa)return{p:["{worried}One of the letters is missing. The one for tomorrow. Nobody's ever taken one before.","{thinking}I'd like to know how you'd deliver a letter to tomorrow anyway."]};},
+ wren:(sp,h,m)=>{
+  if(S.loop>=3&&!S.memSaid.wren2){S.memSaid.wren2=1;return{p:[`{sly}Loop number ${S.loop}, isn't it? Don't look at me like that. I count them too. On my fingers.`,"{thinking}Grown-ups forget. I don't. I just pretend to, so they don't worry."]};}},
+ elsie:(sp,h,m)=>{
+  if(S.loop>=4&&!S.memSaid.elsie2){S.memSaid.elsie2=1;return{p:["{surprise}Oh! It's you again. The young one from my dream.","{sad}Each night the dream gets longer. Tonight I think I'll see who comes down the stairs."]};}},
+};
+// things you can say back
+function OPTS(n){const o=[];if(S.used[n.id])return o;
+ const threat=(t,pages,fn)=>o.push({t,fn:()=>{S.used[n.id]=1;n.talking=true;say(n.name,pages,()=>{n.talking=false;S.grudge[n.id]={t:'threatened me',v:1};if(!S.wronged[n.id])S.wronged[n.id]='threatened me';fn&&fn();});D.npc=n;}});
+ if(n.id==='hensley'&&S.clues.includes('letter')&&!S.key)threat('Threaten him: "I read Aldous\'s letter."',["{surprise}You were in my bedroom?!","{worried}Keep your voice down. If the village learns I kept the key from Aldous's own apprentice...","{angry}Take it. TAKE it. And never speak to me again."],()=>take('key',1));
+ if(n.id==='rosa'&&S.clues.includes('steam')&&!has('letter2'))threat('Threaten her: "I know about your kettle."',["{scared}Hush! Not so loud!","{worried}Everyone's letters say the same thing every day. It's harmless. I only read them.","{angry}What do you want? ...The apprentice's letter? Fine. Here. Now get out."],()=>{take('letter2',1);readLetter();});
+ if(n.id==='bram'&&S.clues.includes('wax')&&!S.key)threat('Threaten him: "I know you made Aldous a second key."',["{scared}Who told you that?","{sad}Aldous said melt the mould. I couldn't do it. I made the key instead, and hid it under my bed.","{angry}Take it. And if Hensley ever hears about this, I'll know who told him."],()=>take('spare',1));
+ if(n.id==='mira'&&has('eggs'))o.push({t:"Give her Otto's eggs",fn:()=>{S.inv=S.inv.filter(i=>i!=='eggs');S.used.mira=1;n.talking=true;say(n.name,["{surprise}Eggs! For me? Bless you. Otto's hens, I'd know them anywhere.","{thinking}Aldous would have liked these. He loved my honey buns...","{worried}You know, on his last evening he bought two. Two honey buns. He never bought two. Not once in twenty years."],()=>{n.talking=false;addClue('two');});D.npc=n;}});
+ if(n.id==='bram'&&has('hammer'))o.push({t:'Give back his hammer',fn:()=>{S.inv=S.inv.filter(i=>i!=='hammer');S.sab.hammer=false;S.used.bram=1;n.talking=true;say(n.name,["{surprise}My hammer! Where did you...","{happy}Never mind where. Thank you, apprentice. You've saved my horseshoe."],()=>{n.talking=false;});D.npc=n;}});
+ return o;}
+function readLetter(){setTimeout(()=>say('The letter',["The seal is Aldous's. The ink is fresh.","\"Apprentice. If you meet yourself on the tower stairs, do not let them reach the crank before you.\"","\"One of you must wind it back. Only one.\""],()=>addClue('tomorrow')),300);}
+
+// snooping: secrets hide in other people's rooms
+function rtX(r,x,z,rad,label,fn,verb){const t={x:r.ox+x,z:r.oz+z,r:rad,label,verb:verb||'Search',room:r.id,use:fn};things.push(t);return t;}
+function snoop(r,owner){const n=NPC.find(q=>q.inRoom===r.id&&(q.id===owner||q.id!=='pip'));return n;}
+{const r=INT.forge,{w}=r;const tin=box(.36,.14,.26,L({color:'#6a6a70'}),-w/2+.65,.07,1.1,r.g);tin.userData.keep=true;
+ rtX(r,-w/2+.9,1.2,1.3,'under the bed',()=>{const n=snoop(r,'bram');if(n)return say('Bed',[`${n.name} is right there. Not now.`]);
+  say('A tin box',["Under the bed, a tin box. Inside: a block of wax with the deep print of a large key.","And a note in Aldous's hand: \"Bram. A second key, please. Then melt the mould. Tell no one.\"","The mould was never melted."],()=>addClue('wax'));});}
+{const r=INT.post;const p=pc(r,1.95,-.6,0,1.03);cyl(.1,.12,.18,10,ironM,0,.09,0,p);const sp=cyl(.015,.025,.14,6,ironM,.11,.12,0,p);sp.rotation.z=-1;cyl(.08,.08,.04,10,brassM,0,-.02,0,p);keep(p);
+ const st=new T.Points(new T.BufferGeometry().setAttribute('position',new T.Float32BufferAttribute(Array.from({length:30},()=>0),3)),new T.PointsMaterial({color:'#ffffff',size:.06,transparent:true,opacity:.35,depthWrite:false}));st.position.set(r.ox+1.95+.17,Y0+1.25,r.oz-.6);r.g.parent.add(st);st.frustumCulled=false;st.userData.keep=true;
+ ANIM.push({r,f:(dt,t)=>{const a=st.geometry.attributes.position;for(let i=0;i<10;i++){const k=((t*.4+i/10)%1);a.setXYZ(i,Math.sin(t+i)*.05*k,k*.5,Math.cos(t*1.3+i)*.05*k);}a.needsUpdate=true;}});
+ st.visible=false;ANIM.push({r,f:()=>{st.visible=room===r;}});
+ rtX(r,1.95,-.3,1.3,'the kettle',()=>{const n=snoop(r,'rosa');if(n)return say('Kettle',[`A kettle on a spirit burner. ${n.name} is watching you.`]);
+  say('Kettle',["A kettle on a little spirit burner, still steaming. Beside it, a thin bone knife and a stack of letters.","Every seal has been lifted and pressed back down. Someone reads the village's post before it goes out."],()=>addClue('steam'));},'Examine');
+ const env=new T.Mesh(new T.PlaneGeometry(.16,.1),L({color:'#f4e8cc'}));env.position.set(-.5,1.45,-r.d/2+.25);env.rotation.x=-.3;r.g.add(env);
+ item(r,'letter2',env,-.5,-r.d/2+.7,1.3,'the letter for tomorrow',["You slide the letter out of its pigeonhole. \"The Apprentice. DELIVER TOMORROW.\""],{label:()=>'the letter for tomorrow'});things.push(r.things[r.things.length-1]);
+ const t0=things[things.length-1],u0=t0.use;t0.use=()=>{u0();const w0=D&&D.after;if(D)D.after=()=>{w0&&w0();readLetter();};};}
+{const r=INT.farm;if(r.eggs){item(r,'eggs',r.eggs,1.4,.2,1.4,'the egg basket',["Seven eggs, still warm. You slip them into your pockets."]);things.push(r.things[r.things.length-1]);}}
+
+// Bram's hammer lies on the anvil when he isn't using it
+const anvHam=new T.Group();{const h=new T.Mesh(new T.CylinderGeometry(.014,.016,.34,6),L({color:'#6a4a2a'}));h.rotation.z=Math.PI/2;anvHam.add(h);const hd=box(.05,.05,.14,ironM,-.16,0,0,anvHam);hd.rotation.y=Math.PI/2;}
+anvHam.position.copy(forgeFX.anvil);anvHam.position.y+=.03;anvHam.rotation.y=spots.anvil.face+.6;scene.add(anvHam);
+things.push({get x(){return forgeFX.anvil.x;},get z(){return forgeFX.anvil.z;},r:1.7,label:"Bram's hammer",verb:'Hide',hide:()=>!anvHam.visible,
+ use:()=>{S.sab.hammer=true;take('hammer',1);crime('bram','hid my hammer',"stole Bram's hammer");}});
+// street lamps can be snuffed out
+lamps.forEach((l,i)=>things.push({x:l.x,z:l.z,r:2.1,label:'the street lamp',verb:'Snuff out',hide:()=>l.on<.6||l.snuffed,
+ use:()=>{l.snuffed=true;S.sab.lamps++;if(amb)burst(900,'lowpass',.15,.25);crime('silas','snuffed out my lamps','snuffed out the street lamps');}}));
+// the yard gate
+const gateG=new T.Group();{const a1=17/22*6.283,a2=20/22*6.283,R_=yard.r+.5,x1=yard.x+Math.cos(a1)*R_,z1=yard.z+Math.sin(a1)*R_,x2=yard.x+Math.cos(a2)*R_,z2=yard.z+Math.sin(a2)*R_,l=Math.hypot(x2-x1,z2-z1);
+ gateG.position.set(x1,0,z1);gateG.rotation.y=Math.atan2(x2-x1,z2-z1);scene.add(gateG);const pm=L({map:woodT,color:'#a08060'});
+ for(const y of[.3,.6,.9])box(.06,.1,l-.1,pm,0,y,l/2,gateG);box(.08,.9,.08,pm,0,.5,l-.1,gateG);const d=box(.05,.08,Math.hypot(l,.6),pm,0,.6,l/2,gateG);d.rotation.x=Math.atan2(.6,l);
+ gateG.userData.c=[(x1+x2)/2,(z1+z2)/2];}
+things.push({get x(){return gateG.userData.c[0];},get z(){return gateG.userData.c[1];},r:2,get label(){return S.sab.hens&&hens.some(c=>c.loose)?'the open gate':'the yard gate';},get verb(){return S.sab.hens&&hens.some(c=>c.loose)?'Look at':'Open';},
+ use:()=>{if(S.sab.hens&&hens.some(c=>c.loose))return say('Gate',["Wide open. Hens everywhere."]);
+  if(S.h>=20.5||S.h<6.5)return say('Gate',["The hens are asleep in the coop. Nothing would come of it now."]);
+  S.sab.hens=true;S.sab.hensT=S.h;hens.forEach(c=>{if(!c.hid){c.loose=true;c.h=Math.atan2(-c.x,-c.z)+(Math.random()-.5);c.t=0;}});flutter(.6);cluck(.8);
+  crime('otto','let my hens out',"let Otto's hens out");}});
+
+/* ---------- the village drifts a little further every loop ---------- */
+const crackT=mk(64,128,g=>{g.clearRect(0,0,64,128);g.strokeStyle='rgba(26,20,16,1)';g.lineCap='round';g.lineWidth=2;const br=(x,y,a,l,w)=>{if(l<6)return;g.lineWidth=w;g.beginPath();g.moveTo(x,y);const x2=x+Math.sin(a)*l,y2=y+Math.cos(a)*l;g.lineTo(x2,y2);g.stroke();br(x2,y2,a+(rnd()-.5)*.9,l*.75,Math.max(1,w*.8));if(rnd()<.45)br(x2,y2,a+(rnd()<.5?-1:1)*(.5+rnd()*.6),l*.5,Math.max(1,w*.6));};br(32,0,(rnd()-.5)*.3,30,6);});
+const crackM=L({map:crackT,transparent:true,alphaTest:.3,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+const cracks=[[0,6,3.125,0,3],[Math.PI/2,11,3.125,.6,3.6],[Math.PI,4,3.125,-1.1,2.4],[-Math.PI/2,14,3.125,.2,3.2],[0,18.5,3.125,1.6,2.2]].map(([a,y,r,s,h])=>{const m=new T.Mesh(new T.PlaneGeometry(h*.6,h*1.2),crackM);m.position.set(Math.sin(a)*r+Math.cos(a)*s,y,Math.cos(a)*r-Math.sin(a)*s);m.rotation.y=a;scene.add(m);m.visible=false;return m;});
+// ivy climbing the tower: it keeps growing, loop after loop, though nothing else does
+const ivyT=mk(16,16,g=>{g.clearRect(0,0,16,16);g.fillStyle='#3e6a2a';g.beginPath();g.moveTo(8,1);g.lineTo(15,7);g.lineTo(11,15);g.lineTo(5,15);g.lineTo(1,7);g.closePath();g.fill();g.fillStyle='#5a8a3a';g.fillRect(6,4,3,8);g.fillStyle='#2a4a1e';g.fillRect(7,4,1,10);});
+const IVN=900,ivyGeo=new T.PlaneGeometry(.32,.32);const IVY=new T.InstancedMesh(ivyGeo,L({map:ivyT,transparent:true,alphaTest:.5,side:T.DoubleSide}),IVN);scene.add(IVY);IVY.receiveShadow=true;
+{const pts=[];for(let v=0;v<9;v++){const face=v%4,a=face*Math.PI/2;let s=(rnd()-.5)*4.4,y=1.6;for(let k=0;k<100&&y<19.5;k++){y+=.12+rnd()*.12;s=Math.max(-2.7,Math.min(2.7,s+(rnd()-.5)*.38));const r=3.11+rnd()*.05;
+  pts.push({k,x:Math.sin(a)*r+Math.cos(a)*s,y,z:Math.cos(a)*r-Math.sin(a)*s,a});if(rnd()<.45)pts.push({k:k+.5,x:Math.sin(a)*r+Math.cos(a)*(s+(rnd()-.5)*.5),y:y+(rnd()-.5)*.2,z:Math.cos(a)*r-Math.sin(a)*(s+(rnd()-.5)*.5),a});}}
+ pts.sort((p,q)=>p.k-q.k);for(let i=0;i<IVN;i++){const p=pts[i%pts.length];dummy.position.set(p.x,p.y,p.z);dummy.rotation.set((rnd()-.5)*.6,p.a,(rnd()-.5)*1.5);dummy.scale.setScalar(i<pts.length?.7+rnd()*.6:0);dummy.updateMatrix();IVY.setMatrixAt(i,dummy.matrix);IVY.setColorAt(i,_c.setHSL(.27+rnd()*.06,.4+rnd()*.2,.45+rnd()*.25));}
+ IVY.count=0;}
+const DRIFT=[null,null,"There's a crack in the tower stone that wasn't there yesterday.","One of the street lamps has started to flicker.","The ivy on the tower has grown. Ivy does not grow overnight.","The colours of the village seem a little thinner today.","The windmill turns slower than yesterday."];
+let millK=1;
+function drift(){const L_=S.loop;IVY.count=Math.min(IVN,L_<2?0:110+(L_-2)*130);cracks.forEach((c,i)=>c.visible=L_>=2+i);lamps[1].broken=L_>=3;lamps[5]&&(lamps[5].broken=L_>=6);
+ postM.uniforms.sat.value=1-Math.min(.32,Math.max(0,L_-4)*.07);millK=Math.max(.35,1-Math.max(0,L_-5)*.15);}
+function loopReset(){Object.keys(S.grudge).forEach(id=>{if(S.grudge[id].v)S.wronged[id]=S.grudge[id].t;});
+ S.grudge={};S.sab={lamps:0};S.used={};S.memSaid={};S.infamy=null;S.notice=null;S.infamyWhat=null;
+ lamps.forEach(l=>l.snuffed=false);hens.forEach(c=>c.loose=false);NPC.forEach(n=>{n.rk=null;});drift();
+ const m=DRIFT[Math.min(S.loop,DRIFT.length-1)];if(m)setTimeout(()=>toast('Something is different: '+m),5200);}
+
+/* ---------- small things that make the village breathe ---------- */
+// butterflies by day
+const bfWing=new T.PlaneGeometry(.11,.09);bfWing.translate(.055,0,0);bfWing.rotateX(-Math.PI/2);
+const NBF=16,BFL=new T.InstancedMesh(bfWing,L({side:T.DoubleSide}),NBF),BFR=new T.InstancedMesh(bfWing,L({side:T.DoubleSide}),NBF);scene.add(BFL,BFR);
+const BFH=[spots.flowers,spots.f2,spots.mirahome,spots.yard,spots.bench,{x:13,z:31},{x:-14,z:20},{x:-4,z:-18}];
+const bfs=Array.from({length:NBF},(_,i)=>{const hm=BFH[i%BFH.length],c=['#f4f0e0','#f0c040','#e07a30','#a8c8f0','#f4f0e0','#c890e0'][i%6];BFL.setColorAt(i,_c.set(c));BFR.setColorAt(i,_c.set(c));return{hx:hm.x+(rnd()-.5)*3,hz:hm.z+(rnd()-.5)*3,x:hm.x,y:1,z:hm.z,a:rnd()*6,s:rnd()*9};});
+// moths around lit lamps at night
+const mothN=lamps.length*4,mothG=new T.BufferGeometry(),mothP=new Float32Array(mothN*3);mothG.setAttribute('position',new T.BufferAttribute(mothP,3));
+const moths=new T.Points(mothG,new T.PointsMaterial({color:'#e8e0c8',size:.05,transparent:true,opacity:.9}));moths.frustumCulled=false;scene.add(moths);
+// leaves drifting down from the trees
+const NLF=36,leafG=new T.PlaneGeometry(.12,.09);const LEAFS=new T.InstancedMesh(leafG,L({side:T.DoubleSide}),NLF);scene.add(LEAFS);
+const lfs=Array.from({length:NLF},(_,i)=>{LEAFS.setColorAt(i,_c.set(['#c88a30','#a8a040','#d8b040','#8a9a3a','#b0602a'][i%5]));return{x:0,y:-5,z:0,vy:0,t:-rnd()*8,a:rnd()*6,rest:0};});
+// birds crossing the sky
+const birdGeo=new T.BufferGeometry();birdGeo.setAttribute('position',new T.Float32BufferAttribute([-.6,.15,0,0,0,.15,0,0,-.1, .6,.15,0,0,0,.15,0,0,-.1],3));
+const NBD=7,BIRDS=new T.InstancedMesh(birdGeo,new T.MeshBasicMaterial({color:'#2a2a30',side:T.DoubleSide,fog:false}),NBD);BIRDS.frustumCulled=false;scene.add(BIRDS);
+const flock={t:20,x:0,z:0,dx:1,dz:0,on:0};
+// puddles on the square, left over from a rain nobody remembers
+{const pm=new T.MeshPhongMaterial({color:'#4a5868',shininess:90,specular:'#c8d8e8',transparent:true,opacity:.62,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3});
+ [[-6.5,5.5,1.1],[4.5,-6.2,.8],[-11.5,-4,.9],[9.5,3.2,.7],[-3,-15,1]].forEach(([x,z,r])=>{if(blocked(x,z,r))return;const ge=new T.CircleGeometry(r,10);const p=ge.attributes.position;for(let i=1;i<p.count;i++){const k=.7+rnd()*.5;p.setX(i,p.getX(i)*k);p.setY(i,p.getY(i)*k*.7);}const m=new T.Mesh(ge,pm);m.rotation.set(-Math.PI/2,0,rnd()*3);m.position.set(x,.035,z);scene.add(m);});}
+// a signpost on the road out, which never leads anywhere
+{let x=0,z=-43;for(const [a,r] of[[-2.2,42],[2.4,42],[1.6,41],[-1,42]]){const tx=Math.sin(a)*r,tz=Math.cos(a)*r;if(!blocked(tx,tz,1.2)){x=tx;z=tz;break;}}
+ const g=new T.Group();g.position.set(x,0,z);g.rotation.y=Math.atan2(-x,-z);scene.add(g);box(.14,2.6,.14,woodM,0,1.3,0,g);
+ const a1=new T.Mesh(new T.PlaneGeometry(1.3,.3),L({map:signT('MILLBROOK  12'),side:T.DoubleSide}));a1.position.set(.6,2.25,.08);a1.rotation.y=.3;g.add(a1);
+ const a2=new T.Mesh(new T.PlaneGeometry(1.3,.3),L({map:signT('HOLLOWMERE'),side:T.DoubleSide}));a2.position.set(-.55,1.85,.08);a2.rotation.y=-.4;g.add(a2);solids.push({c:1,x,z,r:.3});
+ things.push({x,z,r:2.2,label:'the signpost',verb:'Read',use:()=>say('Signpost',["MILLBROOK, 12 miles. The road runs on into the hills.","You walked it once, on the second or third day. You walked until the village was out of sight.","Then you came over a rise, and the tower of Hollowmere was in front of you again."])});}
+// god rays and dust in the rooms
+const rayM=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide,uniforms:{uI:{value:0},uC:{value:new T.Color('#fff0d0')}},
+ vertexShader:'varying vec3 vN,vV;varying float vY;void main(){vY=uv.y;vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+ fragmentShader:'uniform float uI;uniform vec3 uC;varying vec3 vN,vV;varying float vY;void main(){float f=pow(abs(dot(vN,vV)),2.);gl_FragColor=vec4(uC*f*uI*(.25+.75*vY),1.);}'});
+const ray=new T.Mesh(new T.CylinderGeometry(.42,1.1,1,10,1,true),rayM);ray.geometry.translate(0,-.5,0);scene.add(ray);ray.visible=false;
+const dustN=90,dustG=new T.BufferGeometry(),dustP=new Float32Array(dustN*3),dustB=Array.from({length:dustN},()=>[rnd(),rnd(),rnd(),rnd()*6]);dustG.setAttribute('position',new T.BufferAttribute(dustP,3));
+const dust=new T.Points(dustG,new T.PointsMaterial({color:'#fff4d8',size:.025,transparent:true,opacity:.7,blending:T.AdditiveBlending,depthWrite:false}));dust.frustumCulled=false;scene.add(dust);
+let rayRoom=null;const _ra=new T.Vector3(),_rb=new T.Vector3();
+// cobwebs in the corners of rooms
+{const webT=mk(64,64,g=>{g.clearRect(0,0,64,64);g.strokeStyle='rgba(235,235,230,.55)';g.lineWidth=1;for(let i=0;i<7;i++){const a=i/6*Math.PI/2;g.beginPath();g.moveTo(0,0);g.lineTo(Math.cos(a)*64,Math.sin(a)*64);g.stroke();}
+  for(let r=8;r<62;r+=7+rnd()*4){g.beginPath();for(let i=0;i<=6;i++){const a=i/6*Math.PI/2,rr=r-(i%6?2:0);i?g.lineTo(Math.cos(a)*rr,Math.sin(a)*rr):g.moveTo(Math.cos(a)*rr,Math.sin(a)*rr);}g.stroke();}});
+ const wm=new T.MeshBasicMaterial({map:webT,transparent:true,depthWrite:false,side:T.DoubleSide});
+ Object.values(INT).forEach(r=>{for(let k=0;k<2;k++){if(rnd()<.25)continue;const sx=rnd()<.5?-1:1,sz=k?-1:1,s=.55+rnd()*.35;const m=new T.Mesh(new T.PlaneGeometry(s,s),wm);m.geometry.translate(s/2,-s/2,0);
+  m.position.set(sx*(r.w/2-.14),r.h-.03,sz*(r.d/2-.14));m.lookAt(0,r.h-1.1,0);m.rotateZ(-Math.PI/4);r.g.add(m);}});}
+
+function updVillage(dt,t){
+ const h=S.h,play=S.phase==='play',pp=player.position,day=h>=7.5&&h<18.5;
+ // gossip spreads
+ if(S.notice!=null&&!S.infamy&&h>=S.notice+1.5){S.infamy=S.infamyWhat;toast('Word travels fast in Hollowmere. Everyone has heard what you did.');}
+ // angry faces
+ NPC.forEach(n=>{const fc=n.g.userData.face;if(!fc||n.talking)return;if(S.grudge[n.id])fc.mood='angry';else if(fc.mood==='angry')fc.mood=null;});
+ // Bram's hammer: in his hand at the anvil, on the anvil otherwise
+ {const br=npcBy('bram'),u=br.g.userData,held=(u.hw||0)>.05;if(u.hammer)u.hammer.forEach(m=>m.visible=held&&!S.sab.hammer);anvHam.visible=!held&&!S.sab.hammer&&h>=6.2&&h<22;}
+ // the gate swings open while hens are loose
+ {const open=S.sab.hens&&hens.some(c=>c.loose);gateG.userData.o=(gateG.userData.o||0)+((open?1:0)-(gateG.userData.o||0))*Math.min(1,dt*3);gateG.children.forEach(c=>{});gateG.rotation.order='YXZ';
+  if(gateG.userData.r0==null)gateG.userData.r0=gateG.rotation.y;gateG.rotation.y=gateG.userData.r0-gateG.userData.o*1.7;}
+ millSails.rotation.z+=dt*.45*(1-millK);
+ // butterflies
+ const bv=!room&&day;BFL.visible=BFR.visible=bv;
+ if(bv){bfs.forEach((b,i)=>{b.s+=dt;b.a+=dt*(.8+Math.sin(b.s*.7+i)*.9);const tx=b.hx+Math.sin(b.a)*1.6+Math.sin(b.s*1.3)*.5,tz=b.hz+Math.cos(b.a*.8)*1.6;b.x+=(tx-b.x)*Math.min(1,dt*2);b.z+=(tz-b.z)*Math.min(1,dt*2);b.y=.7+Math.abs(Math.sin(b.s*1.1+i))*1.1;
+  const fl=Math.sin(t*26+i*2)*.9+.3,hd=Math.atan2(tx-b.x,tz-b.z);dummy.position.set(b.x,b.y,b.z);dummy.rotation.set(0,hd,0);dummy.scale.setScalar(1);dummy.updateMatrix();
+  for(const [M_,s] of[[BFL,1],[BFR,-1]]){_m.makeRotationZ(s*fl);_m2.makeScale(s,1,1);_m.multiply(_m2);M_.setMatrixAt(i,_m.multiplyMatrices(dummy.matrix,_m));}});BFL.instanceMatrix.needsUpdate=BFR.instanceMatrix.needsUpdate=true;}
+ // moths
+ moths.visible=!room&&night>.3;if(moths.visible)lamps.forEach((l,j)=>{for(let k=0;k<4;k++){const i=j*4+k,on=l.on>.5,a=t*(2.2+k*.7)+k*1.7+j;mothP[i*3]=l.x+Math.cos(a)*(.35+k*.08);mothP[i*3+1]=on?3.6+Math.sin(t*3.1+k)*.25:-99;mothP[i*3+2]=l.z+Math.sin(a*1.3)*(.35+k*.08);}});mothG.attributes.position.needsUpdate=true;
+ // leaves
+ LEAFS.visible=!room;if(!room){lfs.forEach((f,i)=>{f.t-=dt;if(f.t<0&&f.y<-1){const nearT=TREEPOS.filter(q=>Math.abs(q[0]-pp.x)<30&&Math.abs(q[1]-pp.z)<30);if(nearT.length){const q=nearT[Math.random()*nearT.length|0];f.x=q[0]+(Math.random()-.5)*2.4;f.z=q[1]+(Math.random()-.5)*2.4;f.y=q[2]+.5+Math.random()*1.5;f.vy=.5+Math.random()*.4;f.rest=0;}else f.t=2;}
+  if(f.y>.02){f.y-=f.vy*dt;f.x+=Math.sin(t*1.7+i)*dt*.6+dt*.25;f.z+=Math.cos(t*1.3+i*2)*dt*.4;f.a+=dt*3;if(f.y<=.02){f.y=.02;f.rest=4+Math.random()*6;}}
+  else if(f.rest>0){f.rest-=dt;if(f.rest<=0){f.y=-5;f.t=Math.random()*3;}}
+  dummy.position.set(f.x,f.y,f.z);dummy.rotation.set(f.y>.03?Math.sin(f.a)*1.2:-Math.PI/2,f.a*.5,f.y>.03?Math.cos(f.a*.7):0);dummy.scale.setScalar(f.y<-1?0:1);dummy.updateMatrix();LEAFS.setMatrixAt(i,dummy.matrix);});LEAFS.instanceMatrix.needsUpdate=true;}
+ // birds
+ {flock.t-=dt;const bv2=!room&&h>=6.5&&h<19.5;if(flock.t<0&&bv2){flock.t=25+Math.random()*30;const a=Math.random()*6.283;flock.dx=Math.cos(a);flock.dz=Math.sin(a);flock.x=pp.x-flock.dx*140;flock.z=pp.z-flock.dz*140;flock.y=38+Math.random()*20;flock.on=1;}
+  BIRDS.visible=bv2&&flock.on;if(BIRDS.visible){flock.x+=flock.dx*dt*9;flock.z+=flock.dz*dt*9;const hd=Math.atan2(flock.dx,flock.dz);
+   for(let i=0;i<NBD;i++){const row=Math.ceil(i/2),side=i%2?1:-1,ox=-side*row*1.6,oz=-row*1.8;const fl=1+Math.sin(t*9+i)*.8;
+    dummy.position.set(flock.x+Math.cos(hd)*ox+Math.sin(hd)*oz,flock.y+Math.sin(t*.7+i)*.4,flock.z-Math.sin(hd)*ox+Math.cos(hd)*oz);dummy.rotation.set(0,hd,0);dummy.scale.set(1.4,fl*1.4,1.4);dummy.updateMatrix();BIRDS.setMatrixAt(i,dummy.matrix);}BIRDS.instanceMatrix.needsUpdate=true;}}
+ // a shaft of sun through the window, with dust turning in it
+ {const on=room&&S.phase!=='title'&&room.win&&(1-night)>.3;ray.visible=dust.visible=!!on;
+  if(on){if(rayRoom!==room){rayRoom=room;_ra.copy(room.win);_rb.set(room.ox+(room.ox-room.win.x)*.15,Y0,room.oz+(room.oz-room.win.z)*.15);const L2=_ra.distanceTo(_rb);ray.position.copy(_ra);ray.scale.set(1,L2,1);ray.quaternion.setFromUnitVectors(new T.Vector3(0,-1,0),_rb.clone().sub(_ra).normalize());}
+   rayM.uniforms.uI.value=(1-night)*.16;rayM.uniforms.uC.value.copy(skyU.bot.value).lerp(new T.Color('#fff2d0'),.6);
+   for(let i=0;i<dustN;i++){const b=dustB[i],k=b[0];dustP[i*3]=_ra.x+(_rb.x-_ra.x)*k+Math.sin(t*.2+b[3])*.5*(b[1]-.5)*2;dustP[i*3+1]=_ra.y+(_rb.y-_ra.y)*k+Math.sin(t*.15+b[3]*2)*.3;dustP[i*3+2]=_ra.z+(_rb.z-_ra.z)*k+Math.cos(t*.18+b[3])*.5*(b[2]-.5)*2;}dustG.attributes.position.needsUpdate=true;}}
+}
+
 
 /* ---------- collision ---------- */
 function collide(p,r){
@@ -1657,6 +1888,7 @@ addEventListener('keydown',e=>{
  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)&&e.target.tagName!=='BUTTON')e.preventDefault();
  if(S.phase==='title'){if(k==='enter'||k===' '){e.preventDefault();begin();}return;}
  K[k]=true;if(e.repeat)return;
+ if(D&&D.optsOn&&k>='1'&&k<='9'){pick(+k-1);return;}
  if(k==='e'||k===' '||k==='enter'){e.preventDefault();interact();}
  if(k==='j')toggleJ();
  if(k==='t')wait();
@@ -1684,6 +1916,7 @@ const jend=e=>{if(e.pointerId===jid){jid=null;jv={x:0,y:0};jk.style.transform=''
 joy.addEventListener('pointerup',jend);joy.addEventListener('pointercancel',jend);
 $('act').addEventListener('click',interact);
 $('dlg').addEventListener('click',()=>{if(D)advance();});
+$('opts').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(b)pick(+b.dataset.i);});
 $('bJ').addEventListener('click',toggleJ);$('jX').addEventListener('click',toggleJ);
 $('bT').addEventListener('click',wait);
 $('bM').addEventListener('click',()=>{muted=!muted;$('bM').textContent=muted?'Sound off':'Sound on';});
@@ -1716,7 +1949,7 @@ let rec=[],ghostRec=[],gi=0,recT=0,tollT=0,lastHour=6,flash=0;
 function startToll(){S.h=24;S.phase='toll';witness('toll');tollT=0;$('prompt').hidden=true;if(D){$('dlg').hidden=true;D=null;}if(jOpen)toggleJ();for(let i=0;i<13;i++)bell(1.25,98,i*.7);}
 function newLoop(){
  S.loop++;S.h=6;S.key=false;S.inv=[];S.heard=false;lifeReset();lastHour=6;ghostRec=rec;rec=[];gi=0;
- NPC.forEach(n=>{n.talking=false;});placeAll();
+ NPC.forEach(n=>{n.talking=false;});placeAll();loopReset();
 }
 
 /* ---------- main update ---------- */
@@ -1746,7 +1979,7 @@ function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,pla
  animate(player,moving,dt,run?1.5:1);
  // npcs: they walk to their spot; spots that are buildings with a room take them indoors
  NPC.forEach(n=>{
-  const g=n.g,key=n.sched[slotOf(n)][1],rm=INT[key]&&INT[key].npc[n.id]?INT[key]:null,sp=spots[key];
+  const g=n.g,key=keyOf(n),rm=INT[key]&&INT[key].npc[n.id]?INT[key]:null,sp=spots[key];
   let mv=false;
   if(n.snap){n.snap=false;n.stuck=0;n.rk=null;if(rm){const q=rm.npc[n.id];n.inRoom=key;g.position.set(rm.ox+q[0],Y0,rm.oz+q[1]);g.rotation.y=q[2];}else if(key[0]==='@'){n.inRoom=null;routeInit(n,key);const q=ROUTES[key].P[n.ri];g.position.set(q[0],0,q[1]);}else{n.inRoom=null;g.position.set(sp.x+n.off[0],0,sp.z+n.off[1]);}}
   const pIn=room?room.id:null,same=n.inRoom===pIn;
@@ -1756,6 +1989,7 @@ function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,pla
    if(n.inRoom&&n.inRoom!==key){const r0=INT[n.inRoom];tx=r0.ox;tz=r0.oz+r0.d/2-.6;arrive=()=>{const s2=spots[r0.id];n.inRoom=null;g.position.set(s2.x,0,s2.z);};}
    else if(n.inRoom){const q=rm.npc[n.id];tx=rm.ox+q[0];tz=rm.oz+q[1];face=q[2];}
    else if(rm){tx=sp.x;tz=sp.z;arrive=()=>{n.inRoom=key;g.position.set(rm.ox,Y0,rm.oz+rm.d/2-.7);g.rotation.y=Math.PI;n.stuck=0;};}
+   else if(key[0]==='@'&&ROUTES[key].dyn){const q=ROUTES[key].dyn(n);tx=q[0];tz=q[1];rs=ROUTES[key].speed;run=!!ROUTES[key].run;arrive=q[2];if(n.rk!==key)n.rk=key;}
    else if(key[0]==='@'){const R_=ROUTES[key];if(n.rk!==key)routeInit(n,key);const q=R_.P[n.ri];tx=q[0];tz=q[1];rs=R_.speed;run=!!R_.run;if(!n.rdone)arrive=()=>{if(R_.reach)R_.reach(q,n);n.ri++;if(n.ri>=R_.P.length){if(R_.loop)n.ri=0;else{n.ri=R_.P.length-1;n.rdone=true;}}};}
    else{tx=sp.x+n.off[0];tz=sp.z+n.off[1];if(sp.face!=null)face=sp.face;}
    n.run=run;
@@ -1808,7 +2042,7 @@ function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,pla
  if(S.phase==='reset')flash=cardOpen?1:0;
  postM.uniforms.flash.value=Math.min(1,flash);
  skyG.position.copy(cam.position);
- env(S.phase==='title'?6.5:S.h);updInterior(dt,t);updItems();updOverhear(dt);updHands(dt,t,moving);updAmb(dt);updLife(dt,t);
+ env(S.phase==='title'?6.5:S.h);updInterior(dt,t);updItems();updOverhear(dt);updHands(dt,t,moving);updAmb(dt);updLife(dt,t);updVillage(dt,t);
  // motes
  for(let i=0;i<NF;i++){const b=fBase[i];fPos[i*3]=b[0]+Math.sin(t*.3+b[3])*1.2;fPos[i*3+1]=b[1]+Math.sin(t*.9+b[3]*2)*.35;fPos[i*3+2]=b[2]+Math.cos(t*.25+b[3])*1.2;}
  fGeo.attributes.position.needsUpdate=true;
@@ -1828,9 +2062,9 @@ function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,pla
   if(S.phase!=='play'||d>15||cardOpen||D||!g.visible){el.hidden=true;return;}
   tmpV.set(g.position.x,g.position.y+n.top,g.position.z).project(cam);
   if(tmpV.z>1){el.hidden=true;return;}
-  el.hidden=false;el.textContent=(S.seen[n.id]||[]).length?n.name:'?';el.style.transform=`translate(${(tmpV.x*.5+.5)*innerWidth}px,${(-tmpV.y*.5+.5)*innerHeight}px) translate(-50%,-100%)`;el.style.opacity=Math.max(0,Math.min(1,(15-d)/4));});
+  el.hidden=false;el.className='lab'+(S.grudge[n.id]?' g':'');el.textContent=(S.seen[n.id]||[]).length?n.name:'?';el.style.transform=`translate(${(tmpV.x*.5+.5)*innerWidth}px,${(-tmpV.y*.5+.5)*innerHeight}px) translate(-50%,-100%)`;el.style.opacity=Math.max(0,Math.min(1,(15-d)/4));});
  // dialogue typewriter
- if(D){const pg=D.pages[D.i];if(D.n<pg.length){const b=D.n|0;D.n=Math.min(pg.length,D.n+dt*48);if((D.n|0)!==b){$('say').textContent=pg.slice(0,D.n|0);if(D.npc){const fc=D.npc.g.userData.face,ch=pg[(D.n|0)-1];fc.talk=.12;fc.ch=ch;fc.mood=D.moods[D.i];if(ch==='!'||(ch>='A'&&ch<='Z'&&pg[D.n|0]>='A'&&pg[D.n|0]<='Z'))fc.emph=1;}if((D.n|0)%4===0)blip(760+Math.random()*120,.015,.03);}}}
+ if(D){const pg=D.pages[D.i];if(D.n<pg.length){const b=D.n|0;D.n=Math.min(pg.length,D.n+dt*48);if((D.n|0)!==b){$('say').textContent=pg.slice(0,D.n|0);if(D.npc){const fc=D.npc.g.userData.face,ch=pg[(D.n|0)-1];fc.talk=.12;fc.ch=ch;fc.mood=D.moods[D.i];if(ch==='!'||(ch>='A'&&ch<='Z'&&pg[D.n|0]>='A'&&pg[D.n|0]<='Z'))fc.emph=1;}if((D.n|0)%4===0)blip(760+Math.random()*120,.015,.03);}if(D.ch&&!D.optsOn&&D.i===D.pages.length-1&&D.n>=pg.length)showOpts();}}
  // HUD
  if(S.phase!=='title'){
   const hh=Math.min(S.h,24);$('clock').textContent=fmt(hh===24?0:hh);$('clock').className=hh>=23?'late':'';
@@ -1843,11 +2077,11 @@ function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,pla
 let last=performance.now();
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,Math.max(0,(now-last)/1000));last=now;update(dt,now/1000);render();}
 function start(d){
- if(d&&d.loop){S.loop=d.loop;S.h=Math.min(23.9,d.h||6);S.seen=d.seen||{};S.clues=d.clues||[];S.events=d.events||[];lastHour=Math.floor(S.h);}
- placeAll();$('load').hidden=true;$('title').hidden=false;
+ if(d&&d.loop){S.loop=d.loop;S.h=Math.min(23.9,d.h||6);S.seen=d.seen||{};S.clues=d.clues||[];S.events=d.events||[];S.wronged=d.wronged||{};lastHour=Math.floor(S.h);}
+ placeAll();drift();$('load').hidden=true;$('title').hidden=false;
  requestAnimationFrame(frame);
 }
-window.claude?.hot?.snapshot?.(()=>({loop:S.loop,h:S.h,seen:S.seen,clues:S.clues,events:S.events}));
+window.claude?.hot?.snapshot?.(()=>({loop:S.loop,h:S.h,seen:S.seen,clues:S.clues,events:S.events,wronged:S.wronged}));
 const boot=d=>loadPeople().then(()=>{buildPeople();start(d);}).catch(e=>{console.error(e);$('load').textContent='The villagers could not be loaded. Try reloading the page.';});
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
 }
