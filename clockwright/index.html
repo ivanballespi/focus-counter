@@ -73,6 +73,30 @@ kbd{font:13px Alegreya,serif;opacity:.7;margin-left:6px}
 #act{position:fixed;right:20px;bottom:30px;width:76px;height:76px;border-radius:50%;font-size:24px;display:none}
 @media (pointer:coarse){#joy,#act{display:block}#prompt{bottom:auto;top:96px}kbd{display:none}}
 @media (max-width:520px){#watch svg{width:46px;height:46px}#clock{font-size:23px}#btns button{padding:4px 10px;font-size:14px}}
+
+/* clean HUD: no panels, just type over the picture */
+#watch{background:none;border:0;padding:0;top:18px;left:22px;gap:0;pointer-events:none}
+#watch svg{display:none}
+#clock{font:400 30px/1 'IM Fell English',Georgia,serif;letter-spacing:.02em;text-shadow:0 1px 2px #000a,0 0 14px #0007}
+#watch span{display:inline;font-size:14px;opacity:.78;text-shadow:0 1px 2px #000c}
+#phase::after{content:' · '}
+#btns{top:16px;right:18px;gap:2px}
+#btns button{background:none;border:0;min-height:36px;padding:4px 10px;font-size:14px;opacity:.62;text-shadow:0 1px 2px #000c;border-radius:6px}
+#btns button:hover{opacity:1;background:rgba(0,0,0,.25)}
+#btns kbd{display:inline-block;margin:0 0 0 6px;padding:0 5px;border:1px solid #f1e6cf88;border-radius:4px;font-size:11px;line-height:16px;opacity:.9}
+#toast{top:64px;border:0;border-radius:0;background:linear-gradient(90deg,transparent,rgba(5,12,12,.62) 18%,rgba(5,12,12,.62) 82%,transparent);padding:7px 56px;font-style:italic;font-size:16px;text-align:center}
+#prompt{background:none;border:0;bottom:30px;padding:0;font-size:16px;text-shadow:0 1px 3px #000,0 0 10px #000a}
+#prompt .k{display:inline-block;min-width:22px;padding:0 6px;margin-right:8px;border:1.5px solid #f1e6cfcc;border-radius:5px;font-size:13px;line-height:20px;text-align:center;background:rgba(0,0,0,.3)}
+#dlg{border:0;border-radius:6px;background:linear-gradient(rgba(6,14,14,.78),rgba(6,14,14,.9));box-shadow:0 10px 40px #0008;padding:16px 24px 10px}
+#dlg::before{content:'';position:absolute;left:24px;right:24px;top:0;height:1px;background:linear-gradient(90deg,transparent,#c9a45c99,transparent)}
+#who{color:#e8cf98;font-size:20px}
+#dlgS{display:block;text-align:right;opacity:.45!important}
+#opts button{background:rgba(255,255,255,.04);border:1px solid #ffffff22}
+#opts button:hover{border-color:#c9a45c}
+#cross{width:4px;height:4px;margin:-2px 0 0 -2px;background:rgba(255,248,230,.55);box-shadow:none}
+.lab{font-size:15px;opacity:.9}
+#hud::before{content:'';position:fixed;left:0;right:0;top:0;height:110px;background:linear-gradient(rgba(0,0,0,.34),rgba(0,0,0,0));pointer-events:none}
+#btns button,#watch span{text-shadow:0 1px 2px #000,0 0 8px #000b}
 </style>
 </head>
 <body>
@@ -86,8 +110,8 @@ kbd{font:13px Alegreya,serif;opacity:.7;margin-left:6px}
   </div>
   <div id="btns">
     <button id="bJ" type="button">Journal<kbd>J</kbd></button>
-    <button id="bT" type="button">Wait 1h<kbd>T</kbd></button>
-    <button id="bM" type="button">Sound on</button>
+    <button id="bT" type="button">Wait<kbd>T</kbd></button>
+    <button id="bM" type="button">Sound<kbd>M</kbd></button>
   </div>
   <div id="cross"></div>
   <div id="prompt" hidden></div>
@@ -126,7 +150,7 @@ kbd{font:13px Alegreya,serif;opacity:.7;margin-left:6px}
   <h1>The Clockwright's Apprentice</h1>
   <p>Every night at midnight, the great bell of Hollowmere tolls thirteen times and the village falls silent. Every morning at six, you wake up in your master's workshop. Nobody remembers. Except you.</p>
   <button id="go" type="button">Begin the day</button>
-  <ul><li>WASD or arrows: walk</li><li>Shift: run</li><li>Mouse: look (click to capture, Esc to release)</li><li>Click or E: talk, examine, open doors</li><li>J: journal</li><li>T: wait an hour</li></ul>
+  <ul><li>WASD or arrows: walk</li><li>Shift: run</li><li>Mouse: look (click to capture, Esc to release)</li><li>Click or E: talk, examine, open doors</li><li>J: journal</li><li>T: wait an hour</li><li>M: sound</li></ul>
   <small>Visual prototype, loop 1 of many</small>
 </div>
 
@@ -1939,6 +1963,7 @@ addEventListener('keydown',e=>{
  if(k==='e'||k===' '||k==='enter'){e.preventDefault();interact();}
  if(k==='j')toggleJ();
  if(k==='t')wait();
+ if(k==='m')$('bM').click();
  if(k==='escape'&&jOpen)toggleJ();
 });
 addEventListener('keyup',e=>{K[e.key.toLowerCase()]=false;});
@@ -1966,7 +1991,7 @@ $('dlg').addEventListener('click',()=>{if(D)advance();});
 $('opts').addEventListener('click',e=>{e.stopPropagation();const b=e.target.closest('button');if(b)pick(+b.dataset.i);});
 $('bJ').addEventListener('click',toggleJ);$('jX').addEventListener('click',toggleJ);
 $('bT').addEventListener('click',wait);
-$('bM').addEventListener('click',()=>{muted=!muted;$('bM').textContent=muted?'Sound off':'Sound on';});
+$('bM').addEventListener('click',()=>{muted=!muted;$('bM').innerHTML=(muted?'Muted':'Sound')+'<kbd>M</kbd>';});
 $('cardB').addEventListener('click',closeCard);
 $('go').addEventListener('click',begin);
 
@@ -2103,7 +2128,7 @@ function update(dt,t){windU.value=t;if(player)shadowFollow(player.position.x,pla
  }
  $('cross').className=near&&!D?'on':'';$('cross').hidden=!!D||S.phase!=='play';
  const pr=$('prompt');
- if(near&&!D&&!cardOpen&&!jOpen){pr.hidden=false;pr.textContent=`${isTouch?'Tap E':'E'} · ${near.use?(near.verb||'Examine')+' '+near.label:'Talk to '+((S.seen[near.id]||[]).length?near.name:'stranger')}`;}else pr.hidden=true;
+ if(near&&!D&&!cardOpen&&!jOpen){pr.hidden=false;pr.innerHTML=`<span class="k">${isTouch?'Tap':'E'}</span>${near.use?(near.verb||'Examine')+' '+near.label:'Talk to '+((S.seen[near.id]||[]).length?near.name:'stranger')}`;}else pr.hidden=true;
  // name labels
  NPC.forEach((n,i)=>{const el=labs[i],g=n.g,d=Math.hypot(g.position.x-p.x,g.position.z-p.z);
   if(S.phase!=='play'||d>15||cardOpen||D||!g.visible){el.hidden=true;return;}
