@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<title>Pau i Treva</title>
+<meta name="claude:search" content="Joc d'estratègia i gestió a l'estil Football Manager però de conquestes: tries un dels 947 municipis de Catalunya l'any 1227, inverteixes en obres, fitxes capitans, prepares la tàctica i jugues batalles en directe. Mapa real, anys infinits, estil de pintura romànica. A conquest manager and grand strategy game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap">
+<link rel="stylesheet" href="estil.css">
+</head>
+<body>
+<header id="cap" hidden>
+  <div id="qui"></div>
+  <div id="xifres"></div>
+  <div id="avant"><button id="bAny" class="b2" title="Avança fins a quatre estacions i s'atura si passa res">Un any</button><button id="bCont" class="b1">Continuar</button></div>
+</header>
+<nav id="nav" class="scroll" hidden></nav>
+<main id="main">
+  <section id="vMapa"><canvas id="mapa" aria-label="Mapa dels municipis de Catalunya"></canvas>
+    <div id="mctl"><button id="zIn" aria-label="Apropar">+</button><button id="zOut" aria-label="Allunyar">−</button><button id="zCasa" aria-label="Anar a casa">⌂</button></div>
+    <div id="mode" hidden><button data-m="0">Senyors</button><button data-m="1">Possibilitats</button><button data-m="2">Comarques</button></div>
+    <aside id="fitxa"></aside>
+  </section>
+  <section id="vista" hidden></section>
+</main>
+<div id="portada">
+  <h1>Pau i Treva</h1>
+  <p>Any 1227. 947 municipis i cap amo. Tria el teu, fes-lo gran i no paris mai.</p>
+  <div id="triar">
+    <label for="cerca">El teu municipi</label>
+    <input id="cerca" autocomplete="off" placeholder="Escriu un nom o toca el mapa">
+    <div id="sugg"></div>
+    <div id="elegit"></div>
+    <label for="nomS">Com et dius?</label>
+    <input id="nomS" maxlength="30" autocomplete="off" placeholder="Deixa-ho en blanc i te'n posem un">
+    <div class="fila"><button id="bComenca" class="b1" disabled>Començar</button><button id="bSort" class="b2">A l'atzar</button><button id="bSegueix" class="b2" hidden>Seguir la partida</button></div>
+  </div>
+  <small>Termes municipals d'avui: ICGC (CC BY 4.0). Relleu: Terrain Tiles. Fets històrics reals; poblacions aproximades; senyors, capitans i escuts inventats.</small>
+</div>
+<div id="modal" hidden></div>
+<div id="avis" role="status" aria-live="polite"></div>
+<script src="dades.js"></script>
+<script src="motor.js"></script>
+<script src="ui.js"></script>
+</body>
+</html>
