@@ -76,6 +76,7 @@ function dibuixa() {
   cx.setTransform(d, 0, 0, d, 0, 0); cx.textAlign = 'center'; cx.textBaseline = 'middle'; const W = w / d, H = h / d, P = []; const cab = (x, y, a, b) => { for (const q of P) if (Math.abs(q[0] - x) < (q[2] + a) / 2 && Math.abs(q[1] - y) < (q[3] + b) / 2) return false; P.push([x, y, a, b]); return true; };
   const L = Object.keys(M.T).map(Number).filter(i => F.has(i) || i === S.fav || M.T[i].length > 2 || cam.k > .5).sort((a, b) => F.has(b) - F.has(a) || (b === S.fav) - (a === S.fav) || M.T[b].length - M.T[a].length); let n = 0;
   for (const i of L) { const x = (MUN[i][2] * k + ox) / d, y = (MUN[i][3] * k + oy) / d; if (x < -20 || y < -20 || x > W + 20 || y > H + 20 || n > 80) continue; const f = F.has(i), z = f ? 38 : cl(15 + M.T[i].length * .35, 17, 34); if (!cab(x, y, z * .9, z)) continue; n++; const m = imEscut(i); if (m) cx.drawImage(m, x - z * .42, y - z / 2, z * .84, z); if (f || i === S.fav || M.T[i].length > 9 || cam.k > .75) { cx.font = `800 ${f ? 18 : 14}px "Bricolage Grotesque",sans-serif`; const t = nom(i), q = cx.measureText(t).width, tx = cl(x, q / 2 + 4, W - q / 2 - 4); if (cab(tx, y + z / 2 + 10, q, 16)) { cx.lineWidth = 4; cx.strokeStyle = 'rgba(244,247,243,.92)'; cx.strokeText(t, tx, y + z / 2 + 10); cx.fillStyle = '#12241e'; cx.fillText(t, tx, y + z / 2 + 10); } } }
+  if (fx) pintaFx(k, ox, oy, d, W, H);
 }
 const aMon = (px, py) => { const r = cv.getBoundingClientRect(); return [cam.x + (px - r.left - r.width / 2) / cam.k, cam.y + (py - r.top - r.height / 2) / cam.k]; };
 const zoom = (f, px, py) => { dest = null; cam.tot = 0; const r = cv.getBoundingClientRect(); px = px == null ? r.left + r.width / 2 : px; py = py == null ? r.top + r.height / 2 : py; const [x, y] = aMon(px, py), k = cl(cam.k * f, .08, 5); cam.x = x - (x - cam.x) * cam.k / k; cam.y = y - (y - cam.y) * cam.k / k; cam.k = k; pinta(); };
@@ -112,20 +113,51 @@ async function tirada(b, M, v, id) {
   await espera(750 * K, id);
 }
 
+/* ---------- massacre: el guanyador es menja el veí al mapa ---------- */
+// fx: { id, t0, K, T termes de la víctima, w guanyador, c color de la víctima, q trossos }. La queixalada és al temps MOS.
+let fx = null; const MOS = 1050, FIFX = 2350, suau = t => t * t * (3 - 2 * t), rebot = t => 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2;
+function cartell(b) { const m = $('#mas'); m.className = ''; m.innerHTML = b ? `<b>Massacre!</b><span>${e(Maj(nom(b[4] ? b[0] : b[1])))} també es cruspeix ${e(cauen(b, 1))}</span>` : ''; if (b) { void m.offsetWidth; m.className = 'on'; } }
+async function massacre(b, v, id) {
+  const w = b[4] ? b[0] : b[1], l = b[4] ? b[1] : b[0], x = b[5].find(z => z[1] === 1)[0], K = v === 1 ? 1 : .42, veu = $('#cam').offsetParent !== null; if (!veu) return;
+  salt = false; foc = [w, l, x]; if (v === 1) enquadra([...E.T[w], ...E.T[l], ...E.T[x]], 1); else pinta(); cartell(b); $('#duel').classList.add('mas'); await espera((v === 1 ? 750 : 150), id); if (id !== torn) return treuFx();
+  if (!quiet && !salt) { fx = { id, t0: performance.now(), K, T: [...E.T[x]], w, c: color[x], q: null }; pinta(); await espera(MOS * K, id); if (salt || id !== torn) return treuFx(); $('#cam').classList.remove('tremola'); void $('#cam').offsetWidth; $('#cam').classList.add('tremola'); } else if (!salt) await espera(1100, id);
+  if (salt) treuFx(); else setTimeout(() => { if (!fx || fx.id === id) treuFx(); }, (FIFX - MOS) * K + 60);
+}
+function treuFx() { fx = null; cartell(null); $('#duel').classList.remove('mas'); $('#cam').classList.remove('tremola'); pinta(); }
+function pintaFx(k, ox, oy, d, W, H) {
+  const t = (performance.now() - fx.t0) / fx.K; if (fx.id !== torn || t > FIFX) { fx = null; return; } pinta();
+  const [a, b, c, z] = caixa(fx.T), X = ((a + c) / 2 * k + ox) / d, Y = ((b + z) / 2 * k + oy) / d, s = cl(Math.max(c - a, z - b) * k / d * 1.35, Math.max(120, Math.min(W, H) * .4), Math.min(W, H) * .72), g = cx;
+  // la víctima tremola de por
+  if (t < MOS) { const p = t / MOS, j = p * 5 * d; g.setTransform(k, 0, 0, k, ox + Math.sin(t * .09) * j, oy + Math.cos(t * .113) * j); for (const i of fx.T) { g.fillStyle = fx.c; g.fill(geo[i].p); g.fillStyle = `rgba(216,50,31,${.25 + .35 * Math.abs(Math.sin(t * .012))})`; g.fill(geo[i].p); g.strokeStyle = '#12241e'; g.lineWidth = 2.5 / cam.k; g.stroke(geo[i].p); } }
+  g.setTransform(d, 0, 0, d, 0, 0);
+  // boca: 1 oberta, 0 tancada
+  let o, dy = 0, esc = 1; if (t < 380) { o = .75; esc = Math.max(.01, rebot(t / 380)); } else if (t < 850) { o = .75 + .3 * suau((t - 380) / 470); dy = -s * .1 * suau((t - 380) / 470); } else if (t < MOS) { const u = (t - 850) / (MOS - 850); o = 1.05 * (1 - u * u); dy = -s * .1 * (1 - u); } else if (t < 1850) o = .2 * Math.abs(Math.sin((t - MOS) / 800 * Math.PI * 2)); else { const u = (t - 1850) / (FIFX - 1850); o = 0; esc = Math.max(.01, 1 - u * u); dy = -s * .5 * u * u; }
+  if (t >= MOS) { if (!fx.q) fx.q = Array.from({ length: 34 }, () => { const n = Math.random() * 6.28, v = .25 + Math.random() * .75; return [Math.cos(n) * v, Math.sin(n) * v - .35, 4 + Math.random() * s * .06, Math.random() * 6, Math.random() < .3 ? '#f4f7f3' : Math.random() < .4 ? '#d8321f' : fx.c]; });
+    const u = (t - MOS) / 900; if (u < 1) { g.strokeStyle = `rgba(244,247,243,${1 - u})`; g.lineWidth = 14 * (1 - u) + 1; g.beginPath(); g.arc(X, Y, s * (.45 + u * .75), 0, 7); g.stroke(); for (const [vx, vy, m, r, q] of fx.q) { g.save(); g.translate(X + vx * s * 1.25 * u, Y + (vy * u + 1.1 * u * u) * s); g.rotate(r + u * 9 * vx); g.globalAlpha = Math.min(1, 2.5 * (1 - u)); g.fillStyle = q; g.strokeStyle = '#12241e'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-m, -m * .6); g.lineTo(m * .8, -m); g.lineTo(m, m * .7); g.lineTo(-m * .5, m); g.closePath(); g.fill(); g.stroke(); g.restore(); } } }
+  const R = s * .56, h = o * s * .42; g.save(); g.translate(X, Y + dy); g.scale(esc, esc); g.lineJoin = 'round'; g.strokeStyle = '#12241e'; g.lineWidth = Math.max(3, s * .022); const col = color[fx.w], ND = 7, dw = R * 1.84 / ND, dh = R * .3;
+  if (h > 2) { g.fillStyle = 'rgba(70,10,8,.38)'; g.fillRect(-R * .94, -h, R * 1.88, h * 2); }
+  const dents = q => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-R * .92, 0); for (let n = 0; n < ND; n++) { g.lineTo(-R * .92 + dw * (n + .5), q * dh); g.lineTo(-R * .92 + dw * (n + 1), 0); } g.closePath(); g.fill(); g.stroke(); };
+  g.save(); g.translate(0, h); dents(-1); g.fillStyle = col; g.beginPath(); g.moveTo(-R, 0); g.bezierCurveTo(-R * .95, R * .72, R * .95, R * .72, R, 0); g.closePath(); g.fill(); g.stroke(); g.restore();
+  g.save(); g.translate(0, -h); dents(1); g.fillStyle = col; g.beginPath(); g.moveTo(-R, 0); g.bezierCurveTo(-R * 1.05, -R * 1.25, R * 1.05, -R * 1.25, R, 0); g.closePath(); g.fill(); g.stroke();
+  for (const q of [-1, 1]) { const ex = q * R * .5, ey = -R * .72, er = R * .25; g.fillStyle = '#fff'; g.beginPath(); g.arc(ex, ey, er, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#12241e'; g.beginPath(); g.arc(ex - q * er * .22, ey + er * (t < MOS ? .42 : -.1), er * .42, 0, 7); g.fill(); g.lineWidth *= 1.7; g.beginPath(); g.moveTo(ex + q * er * 1.25, ey - er * 1.25); g.lineTo(ex - q * er * .95, ey - er * .55); g.stroke(); g.lineWidth /= 1.7; }
+  const m = imEscut(fx.w); if (m) { const u = R * .42; g.drawImage(m, -u * .42, -R * .58, u * .84, u); } g.restore(); g.restore();
+}
+
 /* ---------- torn ---------- */
 let vel = 1, auto = false, ocupat = false, tirant = false, torn = 0; const dorm = t => new Promise(r => setTimeout(r, t));
 async function batalla() {
-  if (ocupat || E.viu < 2) return; if (vist) ara(); ocupat = true; const id = ++torn, b = combat(E), v = vel; foc = [b[0], b[1]]; botons(); const mira = $('#temps').offsetParent !== null; if (v === 1 && mira) enquadra([...E.T[b[0]], ...E.T[b[1]]], 1); pinta();
+  if (ocupat || E.viu < 2) return; if (vist) ara(); ocupat = true; if (fx || $('#mas').className) treuFx(); const id = ++torn, b = combat(E), v = vel; foc = [b[0], b[1]]; botons(); const mira = $('#temps').offsetParent !== null; if (v === 1 && mira) enquadra([...E.T[b[0]], ...E.T[b[1]]], 1); pinta();
   if (v < 10) { duel(b, E, 0); tirant = true; botons(); await tirada(b, E, v, id); if (id !== torn) return; tirant = false; botons(); }
-  duel(b, E, 1); if (v < 10) await dorm(v === 1 ? 650 : 200); if (id !== torn) return;
-  S.log.push(b); aplica(E, b); foc = [b[4] ? b[0] : b[1]]; ocupat = false; despres(b); if (v === 1) await dorm(auto ? 1500 : 0); else await dorm(v === 3 ? 420 : 110);
+  duel(b, E, 1); if (v < 10) await dorm(v === 1 ? 650 : 200); if (id !== torn) return; const mas = b[5].some(z => z[1] === 1);
+  if (mas && v < 10) { tirant = true; botons(); await massacre(b, v, id); if (id !== torn) return treuFx(); tirant = false; }
+  S.log.push(b); aplica(E, b); foc = [b[4] ? b[0] : b[1]]; ocupat = false; despres(b); if (mas && fx) { await espera((FIFX - MOS) * fx.K, id); if (id !== torn) return treuFx(); } if (v === 1) await dorm(auto ? 1500 : 0); else await dorm(v === 3 ? 420 : 110);
   if (id !== torn) return; if (E.viu < 2) return fi(); if (auto) batalla(); else if (v === 1 && mira) { await dorm(1300); if (id === torn && !vist) enquadra(null, 1); }
 }
 let tDesa = 0; function despres(b) { compta(); const n = performance.now(); if (vel < 10 || n - tDesa > 1200 || E.viu < 2) { desa(); tDesa = n; cos(1); } botons(); pinta(); const c = b[5].find(x => x[0] === S.fav); if (c) { auto = false; botons(); avis(`Han engullit ${nom(S.fav)}! Ha quedat en el número ${E.mort[S.fav].pos}.`); desa(); cos(); } }
 function fi() { auto = false; foc = []; desa(); enquadra(null, 1); reposo(); compta(); cos(); botons(); }
 function salta(n) { if (E.viu < 2) return; torn++; ocupat = tirant = false; if (vist) ara(); auto = false; const f = S.fav; for (let k = 0; k < n && E.viu > 1; k++) { const b = combat(E); S.log.push(b); aplica(E, b); } foc = []; if (E.viu < 2) return fi(); desa(); reposo(); compta(); cos(); botons(); enquadra(null, 1); if (f != null && E.mort[f]) avis(`${Maj(nom(f))} ha quedat en el número ${E.mort[f].pos}.`); }
 const compta = () => { const M = vist || E; $('#compt').innerHTML = `<b>${fmt(M.viu)}</b>${M.viu === 1 ? 'en queda' : 'en queden'}${vist ? `<br>Batalla ${M.k}` : ''}`; const r = $('#rng'); r.max = E.k; if (!vist) r.value = E.k; $('#rAra').hidden = !vist; };
-const botons = () => { $('#bSeg').disabled = !tirant && (ocupat || E.viu < 2 || auto); $('#bSeg').textContent = tirant ? 'Saltar els daus' : 'Següent batalla'; $('#bAuto').disabled = E.viu < 2; $('#bAuto').textContent = auto ? 'Parar' : 'Automàtic'; $('#bAuto').classList.toggle('on', auto); document.querySelectorAll('#vel button').forEach(b => b.classList.toggle('on', +b.dataset.v === vel)); };
+const botons = () => { $('#bSeg').disabled = !tirant && (ocupat || E.viu < 2 || auto); $('#bSeg').textContent = tirant ? 'Saltar' : 'Següent batalla'; $('#bAuto').disabled = E.viu < 2; $('#bAuto').textContent = auto ? 'Parar' : 'Automàtic'; $('#bAuto').classList.toggle('on', auto); document.querySelectorAll('#vel button').forEach(b => b.classList.toggle('on', +b.dataset.v === vel)); };
 $('#bSeg').onclick = () => { if (tirant) salt = true; else batalla(); }; $('#bAuto').onclick = () => { auto = !auto; botons(); if (auto) batalla(); else desa(); }; $('#vel').onclick = v => { const b = v.target.closest('button'); if (b) { vel = +b.dataset.v; botons(); if (vel > 1 && !cam.tot) enquadra(null, 1); } };
 const ara = () => { vist = null; foc = []; reposo(); compta(); pinta(); cos(); }; $('#rAra').onclick = ara;
 $('#rng').oninput = v => { const k = +v.target.value; if (auto) { auto = false; botons(); } vist = k >= E.k ? null : estat(k); foc = vist && k ? [S.log[k - 1][4] ? S.log[k - 1][0] : S.log[k - 1][1]] : []; if (vist && k) duel(S.log[k - 1], estat(k - 1), 1); else if (!vist) reposo(); else $('#duel').innerHTML = '<div class="buit">Abans de la primera batalla.</div>'; compta(); pinta(); cos(1); };

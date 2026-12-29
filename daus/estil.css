@@ -12,6 +12,11 @@ main{height:100%;display:grid;grid-template-columns:1fr 460px}
 #mapa{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
 #mctl{position:absolute;right:12px;top:12px;display:grid;gap:6px}#mctl button{background:var(--os);padding:0 10px;min-width:44px}
 #compt{position:absolute;left:14px;top:12px;pointer-events:none;font-weight:600;background:var(--os);border-radius:12px;padding:8px 13px}#compt b{display:block;font-size:46px;font-weight:800;line-height:.95;letter-spacing:-.03em}
+#cam{overflow:hidden;overflow:clip}#mas{position:absolute;left:0;right:0;bottom:5%;text-align:center;pointer-events:none;display:none}#mas.on{display:block}
+#mas b{display:block;font-size:clamp(54px,9.5vw,124px);font-weight:800;line-height:.95;letter-spacing:-.05em;color:var(--tom);-webkit-text-stroke:clamp(7px,1vw,13px) #fff;paint-order:stroke fill;transform:rotate(-5deg);animation:cop .42s cubic-bezier(.2,1.6,.5,1) both}#mas span{display:inline-block;background:var(--tinta);color:#fff;font-weight:600;border-radius:10px;padding:7px 15px;margin:12px 10px 0;animation:puja .3s .3s both}
+@keyframes cop{from{transform:rotate(9deg) scale(3.2);opacity:0}60%{opacity:1}to{transform:rotate(-5deg)}}@keyframes puja{from{transform:translateY(22px);opacity:0}}
+.tremola{animation:tremola .5s linear}@keyframes tremola{0%,100%{transform:none}12%{transform:translate(-13px,8px)}26%{transform:translate(11px,-9px)}42%{transform:translate(-8px,-5px)}58%{transform:translate(7px,5px)}76%{transform:translate(-3px,2px)}}
+#duel.mas{animation:sang .5s ease-out}@keyframes sang{from{background:var(--tom)}}
 #temps{display:flex;gap:12px;align-items:center;padding:6px 16px;background:var(--os2);min-height:56px}#temps label{font-weight:600}#rng{flex:1;accent-color:var(--tom);padding:0;border:0;background:none}
 #dreta{display:flex;flex-direction:column;min-height:0}
 #duel{background:var(--pi);color:#fff;padding:14px 16px 12px;min-height:262px}
