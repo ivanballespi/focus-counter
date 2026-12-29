@@ -95,8 +95,15 @@ const casa = l => S.L[l] ? nom(S.L[l].s) : 'Ningú';
 const termes = l => R[l] || [];
 function indexa() { R = {}; S.t.forEach((t, i) => (R[t.o] = R[t.o] || []).push(i)); }
 function nouSenyor(i, g) { const id = S.nl++, p = persona(); S.L[id] = { id, s: i, n: p.n + ' ' + (S.y < 1500 ? de(i) : pick(COGN)), a: ri(20, 45), g: g || 60 * infl(), m: 0, ag: .4 + rnd() * 1.2, c: [], tr: pick(Object.keys(TRETS)), im: 1 }; return S.L[id]; }
+// S.lg: registre de canvis de mans, cinc nombres per canvi: estació, terme, seu d'abans, seu nova, 1 si és separació i no conquesta
+let separa = 0; const LGMAX = 60000;
+function anota(i, a, b) { const g = S.lg; g.push(ara(), i, a, b, separa); if (g.length > LGMAX * 5) g.splice(0, 5000); }
+// partides d'abans del registre: es dedueix del que cadascú té ara
+function refesRegistre() { S.lg = []; S.t.map((t, i) => [t.d, i, S.L[t.o].s]).filter(x => x[2] !== x[1] && x[0]).sort((a, b) => a[0] - b[0]).forEach(([d, i, s]) => S.lg.push(d, i, i, s, 0)); }
+function engullits() { const m = new Map(), g = S.lg; for (let k = 0; k < g.length; k += 5) if (!g[k + 4]) { let x = m.get(g[k + 3]); if (!x) m.set(g[k + 3], x = new Set()); x.add(g[k + 1]); } return m; }
+function canvis(f) { const o = [], g = S.lg; for (let k = g.length - 5; k >= 0; k -= 5) if (f(g[k + 1], g[k + 2], g[k + 3], g[k + 4])) o.push(g.slice(k, k + 5)); return o; }
 function passa(i, l) {
-  const old = S.t[i].o; if (old === l) return; R[old] = R[old].filter(x => x !== i); (R[l] = R[l] || []).push(i); const t = S.t[i]; t.o = l; t.d = ara(); t.q = null;
+  const old = S.t[i].o; if (old === l) return; anota(i, S.L[old].s, S.L[l].s); R[old] = R[old].filter(x => x !== i); (R[l] = R[l] || []).push(i); const t = S.t[i]; t.o = l; t.d = ara(); t.q = null;
   if (!R[old].length) { const L = S.L[old]; if (L) { L.c.slice().forEach(c => treuCap(S.C[c])); delete S.L[old]; } delete R[old]; if (S.rel) delete S.rel[old]; }
   else if (S.L[old].s === i) { R[old].sort((a, b) => S.t[b].p - S.t[a].p); S.L[old].s = R[old][0]; }
 }
@@ -132,7 +139,7 @@ const conf = d => { S.conf = cl(S.conf + d, 0, 100); };
 
 /* ---------- començar ---------- */
 function nouMon(seed) {
-  S = { ver: 1, r: seed | 0, y: 1227, q: 0, t: [], L: {}, C: {}, nc: 1, nl: 1, ni: 1, in: [], cr: [], hist: [], tit: {}, rel: {}, conf: 60, me: null, rep: 10, tro: [], pend: [], stat: { g: 0, p: 0, c: 0 } };
+  S = { ver: 1, r: seed | 0, y: 1227, q: 0, t: [], L: {}, C: {}, nc: 1, nl: 1, ni: 1, in: [], cr: [], hist: [], tit: {}, rel: {}, conf: 60, me: null, rep: 10, tro: [], pend: [], stat: { g: 0, p: 0, c: 0 }, lg: [] };
   for (let i = 0; i < N; i++) { const m = MUN[i], p = POP0[m[0]] || Math.round((110 + Math.sqrt(m[4]) * 34 + (m[8] ? 260 : 0)) * (.65 + rnd() * .75)); const big = cl(Math.log2(p / 250), 0, 5.4); S.t.push({ p, k: Math.round(p * 1.2), b: EDIF.map((_, k) => Math.floor(rnd() * 1.6 + big * (k === 3 ? .55 : .4))), u: ri(5, 25), q: null, o: 0, d: 0 }); }
   for (let i = 0; i < N; i++) { const L = nouSenyor(i); S.t[i].o = L.id; }
   indexa();
@@ -141,7 +148,7 @@ function nouMon(seed) {
   return S;
 }
 function agafa(i, nomS) {
-  let l = S.t[i].o; if (S.L[l].s !== i) { const L = nouSenyor(i, 200 * infl()); R[L.id] = []; passa(i, L.id); l = L.id; }
+  let l = S.t[i].o; if (S.L[l].s !== i) { const L = nouSenyor(i, 200 * infl()); R[L.id] = []; separa = 1; passa(i, L.id); separa = 0; l = L.id; }
   S.me = l; const L = S.L[l]; if (nomS) L.n = nomS; S.nomS = L.n; L.a = ri(20, 27); L.g = Math.max(L.g, 0) + 260 * infl(); L.im = 1; S.conf = 60; S.rel = {}; S.tac = { s: [null, null, null, null, null, null], m: 2, p: 1, e: 0 }; S.auto = { on: 0, f: 0 }; S.inf = 0; S.front = 0; S.pend = [];
   while (L.c.length < 6) nouCap(l, 6 + rnd() * 2.5); S.tac.s = autoSlots(l); L.m = Math.max(L.m, capHomes(l)); S.gr = ara() + 16;
   S.dins = ara(); S.obj = null; nouObjectiu();
@@ -233,7 +240,7 @@ function conquesta(l, i) { // si cau la seu, el domini s'esquerda
   if (seu && T.length && S.L[d]) for (const j of T) { const x = rnd(); if (S.L[d] && S.L[d].s !== j && x < .3) { passa(j, l); S.t[j].u = 45; ex.push(j); } else if (S.L[d] && S.L[d].s !== j && x < .55) allibera(j); }
   return ex;
 }
-function allibera(i) { const L = nouSenyor(i); R[L.id] = []; passa(i, L.id); L.m = Math.round(capHomes(L.id) * .7); for (let k = 0; k < 2; k++) nouCap(L.id, 5 + cl(Math.log2(S.t[i].p / popF(S.y) / 200), 0, 5) * 1.2 + rnd() * 2); S.t[i].u = 10; return L; }
+function allibera(i) { const L = nouSenyor(i); R[L.id] = []; separa = 1; passa(i, L.id); separa = 0; L.m = Math.round(capHomes(L.id) * .7); for (let k = 0; k < 2; k++) nouCap(L.id, 5 + cl(Math.log2(S.t[i].p / popF(S.y) / 200), 0, 5) * 1.2 + rnd() * 2); S.t[i].u = 10; return L; }
 function puja(c) { const k = c.l === S.me && S.tac.e && rnd() < .6 ? S.tac.e - 1 : ri(0, 7); if (c.a[k] < 20 && nota(c) < c.pot + 1) c.a[k]++; }
 
 /* ---------- l'estació següent ---------- */
@@ -278,7 +285,7 @@ function anyNou() {
   if (S.me != null && S.L[S.me]) { const T = termes(S.me); S.hist.push([S.y, T.length, Math.round(T.reduce((a, i) => a + S.t[i].p, 0)), Math.round(forca(S.me)), Object.keys(S.L).length]); if (S.hist.length > 500) S.hist = S.hist.filter((h, k) => k % 2 || k > 300); }
 }
 function mortIA(l) { const L = S.L[l], p = persona(); L.n = p.n + ' ' + L.n.split(' ').slice(1).join(' '); L.a = ri(19, 38); L.ag = .4 + rnd() * 1.2; L.tr = pick(Object.keys(TRETS)); const T = R[l]; T.forEach(i => S.t[i].u = Math.min(100, S.t[i].u + 6));
-  if (T.length > 6 && rnd() < .12 + T.length / 160) { const s = [...T].sort((a, b) => dist(b, L.s) - dist(a, L.s)), c = s[ri(0, Math.floor(s.length / 4))], g = T.filter(i => i !== L.s && dist(i, c) < dist(i, L.s)); if (g.length) { const x = g.sort((a, b) => S.t[b].p - S.t[a].p)[0], nn = casa(l), M = nouSenyor(x, L.g / 3); R[M.id] = []; const h = Math.round(L.m * g.length / T.length); L.m -= h; L.g *= .66; g.forEach(i => passa(i, M.id)); M.m = h; for (let k = 0; k < 4; k++) nouCap(M.id, 8 + rnd() * 3); if (g.length > 8) cronica(`El domini de ${nn} es parteix: ${g.length} termes segueixen ${nom(x)}.`, g.length > 30); } } }
+  if (T.length > 6 && rnd() < .12 + T.length / 160) { const s = [...T].sort((a, b) => dist(b, L.s) - dist(a, L.s)), c = s[ri(0, Math.floor(s.length / 4))], g = T.filter(i => i !== L.s && dist(i, c) < dist(i, L.s)); if (g.length) { const x = g.sort((a, b) => S.t[b].p - S.t[a].p)[0], nn = casa(l), M = nouSenyor(x, L.g / 3); R[M.id] = []; const h = Math.round(L.m * g.length / T.length); L.m -= h; L.g *= .66; separa = 1; g.forEach(i => passa(i, M.id)); separa = 0; M.m = h; for (let k = 0; k < 4; k++) nouCap(M.id, 8 + rnd() * 3); if (g.length > 8) cronica(`El domini de ${nn} es parteix: ${g.length} termes segueixen ${nom(x)}.`, g.length > 30); } } }
 function inverteixAuto() { const L = S.L[S.me], cc = compte(S.me); if (cc.net < cc.r * .08) return; const pr = [[0, 1, 2, 9, 8, 7], [3, 4, 5, 6, 0, 1], [0, 1, 3, 7, 2, 4, 8, 9]][S.auto.f]; const T = termes(S.me).filter(i => !S.t[i].q), res = Math.max(0, compte(S.me).tr * 2); let n = 0; const O = []; T.forEach(i => { const ks = S.t[i].u > 45 ? [7, 8] : pr; ks.forEach((k, r) => { if (S.t[i].b[k] < maxNiv()) O.push([cost(i, k) * (1 + r * .12), i, k]); }); }); O.sort((a, b) => a[0] - b[0]); for (const [, i, k] of O) { if (S.t[i].q) continue; if (L.g - cost(i, k) < res) break; construeix(i, k); if (++n > 60) break; } }
 
 /* ---------- el que li passa al jugador cada estació ---------- */
@@ -365,5 +372,5 @@ function deixa() { const l = S.me; if (S.L[l]) { const L = S.L[l]; const p = per
 function ofertes() { const a = Object.values(S.L).map(L => [L.s, R[L.id].length]).sort((x, y) => y[1] - x[1]); const k = cl(Math.floor(30 - S.rep / 2), 0, a.length - 8), o = []; for (let z = 0; z < 3; z++) o.push(a[cl(k + z * Math.floor(a.length / 5) + ri(0, 6), 0, a.length - 1)][0]); return [...new Set(o)]; }
 
 function desa() { return JSON.stringify(S, (k, v) => typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : k === 'qt' || k === 'qv' ? undefined : v); }
-function carrega(s) { S = typeof s === 'string' ? JSON.parse(s) : s; indexa(); return S; }
-if (typeof module !== 'undefined') module.exports = { get S() { return S; }, get R() { return R; }, nouMon, agafa, seguent, batalla, pasB, acabaB, probab, ratio, fronteres, termes, desa, carrega, compte, construeix, cost, capHomes, forca, nom, respon, recluta, costRecluta, posicio, de, a_, POP0, destituit, dificultat, maxNiv, nota, qual, defensa, dipl, fitxa, renova, ATZ, HIST, inverteixAuto, maxFronts, ajut, milicia, objVal, infl, deixa, ofertes, autoSlots, valor, preuFitxa, fesFesta, casa, costCamp, infamia, auxili };
+function carrega(s) { S = typeof s === 'string' ? JSON.parse(s) : s; indexa(); if (!S.lg) refesRegistre(); return S; }
+if (typeof module !== 'undefined') module.exports = { get S() { return S; }, get R() { return R; }, nouMon, agafa, seguent, batalla, pasB, acabaB, probab, ratio, fronteres, termes, desa, carrega, compte, construeix, cost, capHomes, forca, nom, respon, recluta, costRecluta, posicio, de, a_, POP0, destituit, dificultat, maxNiv, nota, qual, defensa, dipl, fitxa, renova, ATZ, HIST, inverteixAuto, maxFronts, ajut, milicia, objVal, infl, deixa, ofertes, autoSlots, valor, preuFitxa, fesFesta, casa, costCamp, infamia, auxili, engullits, canvis };
