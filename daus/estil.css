@@ -17,7 +17,7 @@ main{height:100%;display:grid;grid-template-columns:1fr 460px}
 #duel{background:var(--pi);color:#fff;padding:14px 16px 12px;min-height:262px}
 .dos{display:grid;grid-template-columns:1fr 1fr;gap:12px}.rival{display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:12px;padding:8px 4px;transition:opacity .3s}
 .rival b{font-size:20px;font-weight:800;line-height:1.1;margin-top:6px;min-height:22px}.rival small{color:#c7dcd2;font-size:14px}.rival.perd{opacity:.42}.rival.guanya{background:var(--pi2)}
-.daus{display:flex;gap:6px;margin:9px 0 5px;height:44px}.dau{width:44px;height:44px}.dau.fora{opacity:.35}.sac .dau{animation:sac .13s linear infinite alternate}.sac .dau:nth-child(2){animation-direction:alternate-reverse}@keyframes sac{from{transform:rotate(-13deg) translateY(-3px)}to{transform:rotate(12deg) translateY(3px)}}
+.daus{display:flex;gap:6px;margin:9px 0 5px;height:44px}.dau{width:44px;height:44px}.dau.fora{opacity:.35}.forat{border:2px dashed rgba(255,255,255,.28);border-radius:10px}.dau.roda{animation:roda .34s linear infinite}.dau.cau{animation:cau .26s cubic-bezier(.3,1.5,.6,1)}@keyframes roda{0%{transform:translateY(-9px) rotate(0)}50%{transform:translateY(2px) rotate(180deg)}100%{transform:translateY(-9px) rotate(360deg)}}@keyframes cau{from{transform:translateY(-14px) scale(1.25) rotate(-25deg)}to{transform:none}}
 .punts{font-size:15px}.punts strong{font-size:23px}
 #res{text-align:center;font-weight:600;font-size:17px;margin:8px 0 0;min-height:48px;display:grid;place-content:center}#res em{font-style:normal;color:var(--llima)}
 .buit{display:grid;place-content:center;text-align:center;min-height:236px;font-size:20px;font-weight:600}
