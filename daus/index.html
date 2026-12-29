@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<title>Engullits a daus</title>
+<meta name="claude:search" content="Simulador de conquesta amb els 947 municipis de Catalunya: cada batalla es decideix a daus i qui guanya engulleix l'altre fins que només en queda un. Té classificació completa, arbre de tot el que ha engullit cada municipi, repetició del mapa i seguiment del teu poble. A Catalan map battle royale simulator.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap">
+<link rel="stylesheet" href="estil.css">
+</head>
+<body data-tab="mapa">
+<main>
+  <section id="esq">
+    <div id="cam"><canvas id="mapa" aria-label="Mapa dels municipis"></canvas>
+      <div id="compt" aria-live="off"></div>
+      <div id="mctl"><button id="zIn" aria-label="Apropar">+</button><button id="zOut" aria-label="Allunyar">−</button><button id="zTot">Tot</button></div>
+    </div>
+    <div id="temps"><label for="rng">Repetició</label><input type="range" id="rng" min="0" max="0" value="0"><button id="rAra" hidden>Tornar a l'ara</button></div>
+  </section>
+  <aside id="dreta">
+    <section id="duel" aria-live="off"></section>
+    <div id="ctl"><button id="bSeg" class="p">Següent batalla</button><button id="bAuto">Automàtic</button><div class="seg" id="vel"><button data-v="1" class="on">×1</button><button data-v="3">×3</button><button data-v="10">×10</button></div></div>
+    <nav id="tabs"><button data-t="mapa" class="mob">Mapa</button><button data-t="taula">Classificació</button><button data-t="cronica">Batalles</button><button data-t="menu">Menú</button></nav>
+    <section id="cos"></section>
+  </aside>
+</main>
+<div id="inici">
+  <div>
+    <h1>Engullits</h1>
+    <p>Els municipis de Catalunya s'enfronten a daus. Qui guanya s'ho queda tot. Només en pot quedar un.</p>
+    <label for="sc">Qui hi juga?</label><select id="sc"></select>
+    <label for="fav">El teu municipi</label><input id="fav" list="noms" autocomplete="off" placeholder="Opcional, per seguir-lo de prop"><datalist id="noms"></datalist>
+    <div class="fila"><button id="bNova" class="p">Començar</button><button id="bCont" hidden>Seguir la partida</button></div>
+  </div>
+</div>
+<div id="avis" role="status"></div>
+<script src="dades.js"></script>
+<script src="poblacio.js"></script>
+<script src="joc.js"></script>
+</body>
+</html>
